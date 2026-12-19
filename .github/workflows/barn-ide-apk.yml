@@ -56,7 +56,11 @@ jobs:
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDKM" --version
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-37" "platform-tools"
+          "$SDKM" "platform-tools"
+          # Android 37's platform can be listed as android-37 or android-37.0: install whichever exists.
+          # If none is listed, Gradle downloads the right one itself during the build (licenses are accepted above).
+          PKG=$("$SDKM" --list 2>/dev/null | grep -o 'platforms;android-37[^ |]*' | sort -u | head -1)
+          if [ -n "$PKG" ]; then echo "Installing $PKG"; "$SDKM" "$PKG"; else echo "No android-37 package listed; Gradle will fetch it"; fi
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Install
