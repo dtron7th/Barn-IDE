@@ -1,0 +1,22 @@
+{
+  "name": "barn-ide-app",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Barn IDE for Android tablets: the Barn IDE web app wrapped with Capacitor",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.js",
+    "sync": "npm run vendor && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capawesome/capacitor-app-update": "^9.0.0",
+    "@vscode/codicons": "0.0.36",
+    "jszip": "3.10.1",
+    "monaco-editor": "0.52.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

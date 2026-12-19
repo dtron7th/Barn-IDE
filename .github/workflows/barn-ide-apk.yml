@@ -1,0 +1,127 @@
+# Builds the Barn IDE tablet app every time you push to this repo (dtron7th/Barn-IDE).
+# Each run makes two downloads under the run's "Artifacts" on the Actions tab:
+#   BarnIDE-apk    BarnIDE.apk, to install on a tablet straight away for testing
+#   BarnIDE-play   BarnIDE.aab, the file you upload in Google Play Console (needs the keystore secrets)
+# With the keystore secrets, each build is also published as a GitHub release ("Barn IDE 1.2.N").
+# Copies of Barn IDE that were not installed from Google Play read that release in their update window.
+#
+# Repo secrets (Settings > Secrets and variables > Actions):
+#   BARN_IDE_KEYSTORE           the keystore file, as base64 text
+#   BARN_IDE_KEYSTORE_PASSWORD  its password
+#   PLAY_SERVICE_ACCOUNT_JSON   Google Play upload key (a service account JSON). With it, every build is sent to Google Play,
+#                               and the app's update window offers it to the tablets that installed Barn IDE from Play.
+# Optional repo variables (Settings > Secrets and variables > Actions > Variables):
+#   BARN_IDE_KEY_ALIAS      the key's alias inside the keystore (default: barn)
+#   BARN_IDE_PLAY_TRACK     which Google Play track gets the build: alpha (closed testing, the default), internal, beta or production
+#   BARN_IDE_PLAY_STATUS    completed (the default), or draft while Google has not reviewed the app yet
+name: Barn IDE APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: barn-ide-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && 'yes' || 'no' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK parts
+        run: sdkmanager "platforms;android-37" "platform-tools"
+
+      - name: Install
+        run: npm ci
+
+      - name: Copy the web app and the editor engine into the Android project
+        run: npm run sync
+
+      - name: Version
+        run: |
+          echo "BARN_IDE_BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Keystore
+        env:
+          KEYSTORE: ${{ secrets.BARN_IDE_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/barnide.keystore"
+            echo "BARN_IDE_KEYSTORE_FILE=$RUNNER_TEMP/barnide.keystore" >> "$GITHUB_ENV"
+            echo "TASK=assembleRelease bundleRelease" >> "$GITHUB_ENV"
+            echo "SIGNED=yes" >> "$GITHUB_ENV"
+          else
+            echo "No keystore secret: making a debug APK"
+            echo "TASK=assembleDebug" >> "$GITHUB_ENV"
+            echo "SIGNED=no" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          BARN_IDE_KEYSTORE_PASSWORD: ${{ secrets.BARN_IDE_KEYSTORE_PASSWORD }}
+          BARN_IDE_KEY_ALIAS: ${{ vars.BARN_IDE_KEY_ALIAS || 'barn' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew $TASK --no-daemon --stacktrace
+          find app/build/outputs/apk -name '*.apk' -exec cp {} ../BarnIDE.apk \;
+          find app/build/outputs/bundle -name '*.aab' -exec cp {} ../BarnIDE.aab \; 2>/dev/null || true
+          ls -la ../BarnIDE.*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BarnIDE-apk
+          path: BarnIDE.apk
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('BarnIDE.aab') != ''
+        with:
+          name: BarnIDE-play
+          path: BarnIDE.aab
+
+      - name: Send the build to Google Play
+        if: hashFiles('BarnIDE.aab') != '' && env.HAS_PLAY_KEY == 'yes'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.sozinx.barnide
+          releaseFiles: BarnIDE.aab
+          track: ${{ vars.BARN_IDE_PLAY_TRACK || 'alpha' }}
+          status: ${{ vars.BARN_IDE_PLAY_STATUS || 'completed' }}
+
+      # The update window in copies not installed from Google Play reads the latest release.
+      # Its name must keep the form "Barn IDE <version> (<versionCode>)".
+      - name: Publish the APK as a GitHub release
+        if: env.SIGNED == 'yes'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          name: Barn IDE ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})
+          body: ${{ github.event.head_commit.message || 'New build of Barn IDE' }}
+          files: BarnIDE.apk
+          make_latest: true

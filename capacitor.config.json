@@ -1,0 +1,15 @@
+{
+  "appId": "com.sozinx.barnide",
+  "appName": "Barn IDE",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#181818",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
