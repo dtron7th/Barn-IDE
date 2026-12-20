@@ -84,6 +84,7 @@ const Settings = (() => {
 
     /* ---------- Workbench ---------- */
     ['workbench.colorTheme', 'Workbench', 'Appearance', 'enum', 'Barn Dark', 'Specifies the color theme used in the workbench and editor.', { enum: ['Barn Dark', 'Barn Light', 'Barn Midnight', 'High Contrast Dark', 'High Contrast Light'] }],
+    ['window.uiScale', 'Workbench', 'Appearance', 'number', 100, 'Scales the whole Barn IDE interface in percent: menus, side bar, tabs, panels, the agent and dialogs. 100 is normal size; try 80 to fit more on screen or 125 for bigger buttons. Editor: Font Size still sets the code text on top of this.', { min: 50, max: 200 }],
     ['workbench.sideBar.location', 'Workbench', 'Appearance', 'enum', 'left', 'Controls the location of the primary side bar and activity bar. The agent panel moves to the other side.', { enum: ['left', 'right'] }],
     ['workbench.activityBar.location', 'Workbench', 'Appearance', 'enum', 'default', 'Controls the visibility of the activity bar.', { enum: ['default', 'hidden'] }],
     ['workbench.statusBar.visible', 'Workbench', 'Appearance', 'boolean', true, 'Controls the visibility of the status bar at the bottom of the workbench.', {}],
@@ -132,6 +133,7 @@ const Settings = (() => {
     ['git.confirmPush', 'Git', '', 'boolean', false, 'Ask for confirmation before Commit & Push.', {}],
 
     /* ---------- Barn Agent ---------- */
+    ['barnAgent.billing', 'Barn Agent', '', 'enum', 'auto', 'Who pays for Barn Agent: Barn credits (bought in the app) or your own Anthropic API key.', { enum: ['auto', 'credits', 'ownKey'], enumDesc: ['Use your own key when you have added one, otherwise Barn credits.', 'Always use Barn credits.', 'Always use your own Anthropic API key.'] }],
     ['barnAgent.defaultMode', 'Barn Agent', '', 'enum', 'normal', 'Mode new agent sessions start in.', { enum: ['normal', 'ultra'], enumDesc: ['Faster and cheaper (Normal model).', 'Strongest model, longer answers (Ultra model).'] }],
     ['barnAgent.normalModel', 'Barn Agent', '', 'string', 'claude-sonnet-5-5', 'Anthropic model used in Normal mode.', {}],
     ['barnAgent.ultraModel', 'Barn Agent', '', 'string', 'claude-opus-5-5', 'Anthropic model used in Ultra mode.', {}],
@@ -153,7 +155,7 @@ const Settings = (() => {
   ].map(([id, cat, sub, type, def, desc, o]) => ({ id, cat, sub, type, def, desc, ...o }));
 
   const BY = Object.fromEntries(S.map(s => [s.id, s]));
-  const COMMON = ['editor.fontSize', 'files.autoSave', 'workbench.colorTheme', 'editor.tabSize', 'editor.wordWrap', 'editor.minimap.enabled', 'editor.lineNumbers',
+  const COMMON = ['window.uiScale', 'editor.fontSize', 'files.autoSave', 'workbench.colorTheme', 'editor.tabSize', 'editor.wordWrap', 'editor.minimap.enabled', 'editor.lineNumbers',
     'editor.renderWhitespace', 'editor.cursorStyle', 'editor.fontFamily', 'files.exclude', 'barn.touchLayout', 'livePreview.autoRefresh'];
   const CATS = ['Text Editor', 'Workbench', 'Files', 'Explorer', 'Search', 'Terminal', 'Live Preview', 'Git', 'Barn Agent', 'Accounts', 'Update', 'Touch & Tablet'];
 
@@ -299,7 +301,7 @@ const Settings = (() => {
 
   function title(id) {
     const segs = id.split('.');
-    const word = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+    const word = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase()).replace(/^Ui\b/, 'UI');
     const skip = { integrated: 1, barn: 1 };
     const head = segs.slice(0, -1).filter(x => !skip[x]).map(word);
     return { group: head.join(' › '), name: word(segs.at(-1)) };

@@ -11,3 +11,7 @@ android/app/src/main/assets/capacitor.plugins.json
 android/capacitor-cordova-android-plugins/
 *.keystore
 *.jks
+# Firebase (credits server)
+.firebase/
+firebase-debug.log
+firestore-debug.log

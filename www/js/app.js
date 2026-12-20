@@ -65,7 +65,7 @@ const IDE = {};
     const w = m.offsetWidth, h = m.offsetHeight;
     if (x + w > innerWidth - 4) x = Math.max(4, innerWidth - w - 4);
     if (y + h > innerHeight - 4) y = Math.max(4, (at ? at.y : r.top) - h);
-    m.style.left = x + 'px'; m.style.top = y + 'px';
+    m.style.left = x / uiZ + 'px'; m.style.top = y / uiZ + 'px';
     m.addEventListener('click', e => {
       const b = e.target.closest('button[data-i]');
       if (!b) return;
@@ -1367,6 +1367,7 @@ btn.addEventListener('click', () => {
     $('#btnAccount').title = l ? 'GitHub: ' + l + ' · Settings' : 'Settings and accounts';
   }
   let applyingFromJson = false;
+  let uiZ = 1; // UI Scale (window.uiScale) as a factor; screen coordinates are divided by it before they go into CSS
   function applySettings(ids) {
     const all = !ids, has = (...pre) => all || ids.some(id => pre.some(p => id.startsWith(p)));
     const b = document.body, th = theme(), root = document.documentElement.style;
@@ -1383,6 +1384,14 @@ btn.addEventListener('click', () => {
     b.classList.toggle('no-crumbs', !G('breadcrumbs.enabled'));
     const rm = G('workbench.reduceMotion');
     b.classList.toggle('reduce-motion', rm === 'on' || (rm === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+    const z = Math.min(200, Math.max(50, +G('window.uiScale') || 100)) / 100;
+    if (z !== uiZ || all) {
+      uiZ = z;
+      document.documentElement.style.zoom = z === 1 ? '' : String(z);
+      root.setProperty('--z', String(z));
+      $$('.menu').forEach(m => m.remove());
+      if (mon) requestAnimationFrame(() => { mon.editor.remeasureFonts(); ed?.layout(); diffEd?.layout(); });
+    }
     root.setProperty('--term-fs', G('terminal.integrated.fontSize') + 'px');
     root.setProperty('--term-ff', G('terminal.integrated.fontFamily') || G('editor.fontFamily'));
     root.setProperty('--term-lh', String(G('terminal.integrated.lineHeight')));
@@ -1471,10 +1480,10 @@ btn.addEventListener('click', () => {
       rz.classList.add('drag');
       const kind = rz.dataset.resize, root = document.documentElement;
       const move = ev => {
-        if (kind === 'sidebar') { const w = Math.max(170, Math.min(innerWidth * .5, ev.clientX - $('#activitybar').getBoundingClientRect().right)); root.style.setProperty('--side-w', w + 'px'); }
-        if (kind === 'agent') { const w = Math.max(280, Math.min(innerWidth * .7, innerWidth - ev.clientX)); root.style.setProperty('--agent-w', w + 'px'); }
-        if (kind === 'panel') { const b = $('#workbench').getBoundingClientRect().bottom; const h = Math.max(90, Math.min(b - 120, b - ev.clientY)); root.style.setProperty('--panel-h', h + 'px'); $('#panel').classList.remove('max'); }
-        if (kind === 'preview') { const rr = $('#editorRow').getBoundingClientRect(); const w = Math.max(200, Math.min(rr.width - 200, rr.right - ev.clientX)); root.style.setProperty('--pv-w', w + 'px'); }
+        if (kind === 'sidebar') { const w = Math.max(170, Math.min(innerWidth * .5, ev.clientX - $('#activitybar').getBoundingClientRect().right)); root.style.setProperty('--side-w', w / uiZ + 'px'); }
+        if (kind === 'agent') { const w = Math.max(280, Math.min(innerWidth * .7, innerWidth - ev.clientX)); root.style.setProperty('--agent-w', w / uiZ + 'px'); }
+        if (kind === 'panel') { const b = $('#workbench').getBoundingClientRect().bottom; const h = Math.max(90, Math.min(b - 120, b - ev.clientY)); root.style.setProperty('--panel-h', h / uiZ + 'px'); $('#panel').classList.remove('max'); }
+        if (kind === 'preview') { const rr = $('#editorRow').getBoundingClientRect(); const w = Math.max(200, Math.min(rr.width - 200, rr.right - ev.clientX)); root.style.setProperty('--pv-w', w / uiZ + 'px'); }
       };
       const up = () => {
         rz.classList.remove('drag');
@@ -1607,6 +1616,7 @@ btn.addEventListener('click', () => {
     'agent.new': { label: 'Agent: New Session', run: () => { showAgent(true); Agent.newSession(); } },
     'agent.split': { label: 'Agent: Split Session Pane', run: () => { showAgent(true); Agent.split(); } },
     'agent.askSel': { label: 'Agent: Ask About Selection', run: () => askAgentSelection() },
+    'agent.credits': { label: 'Agent: Buy Credits…', run: () => Credits.open() },
     'panel.toggle': { label: 'View: Toggle Panel', key: 'Ctrl+J', run: () => togglePanel() },
     'panel.max': { label: 'View: Maximize Panel', run: () => $('#panel').classList.toggle('max') },
     'panel.problems': { label: 'View: Show Problems', run: () => showPanel('problems', true) },
@@ -1618,6 +1628,9 @@ btn.addEventListener('click', () => {
     'view.zoomIn': { label: 'View: Zoom In (Editor Font)', key: 'Ctrl+=', run: () => Settings.set('editor.fontSize', Math.min(100, opt.fontSize + 1)) },
     'view.zoomOut': { label: 'View: Zoom Out (Editor Font)', key: 'Ctrl+-', run: () => Settings.set('editor.fontSize', Math.max(6, opt.fontSize - 1)) },
     'view.zoomReset': { label: 'View: Reset Zoom (Editor Font)', key: 'Ctrl+0', run: () => Settings.reset('editor.fontSize') },
+    'view.uiScaleUp': { label: 'View: Increase UI Scale', run: () => Settings.set('window.uiScale', Math.min(200, Math.round(uiZ * 100) + 10)) },
+    'view.uiScaleDown': { label: 'View: Decrease UI Scale', run: () => Settings.set('window.uiScale', Math.max(50, Math.round(uiZ * 100) - 10)) },
+    'view.uiScaleReset': { label: 'View: Reset UI Scale', run: () => Settings.reset('window.uiScale') },
     'view.keys': { label: 'View: Toggle Extra Keys Row', run: () => { Settings.set('barn.extraKeys', !opt.keys); toast('Extra keys ' + (opt.keys ? 'on' : 'off')); } },
     'view.theme': { label: 'Preferences: Toggle Light/Dark Theme', run: () => Settings.set('workbench.colorTheme', theme().css === 'light' || theme().css === 'hcl' ? 'Barn Dark' : 'Barn Light') },
     'view.colorTheme': { label: 'Preferences: Color Theme', key: 'Ctrl+K Ctrl+T', run: () => themePicker() },
@@ -1658,7 +1671,7 @@ btn.addEventListener('click', () => {
     'settings.modified': { label: 'Preferences: Show Modified Settings', run: () => openSettings('@modified') },
     'settings.accounts': { label: 'Preferences: Accounts (GitHub & Anthropic keys)', run: () => openSettings('@id:github anthropic') },
     'help.welcome': { label: 'Help: Welcome', run: () => showWelcome() },
-    'help.keys': { label: 'Help: Keyboard Shortcuts', run: () => dialog({ title: 'Keyboard shortcuts', wide: true, html: `<div class="tree" style="max-height:60vh">${Object.values(CMDS).filter(c => c.key).map(c => `<div class="row" style="padding:0 8px"><span class="nm">${esc(c.label)}</span><kbd>${esc(c.key)}</kbd></div>`).join('')}</div>` }) },
+    'help.keys': { label: 'Help: Keyboard Shortcuts', run: () => dialog({ title: 'Keyboard shortcuts', wide: true, html: `<div class="tree" style="max-height:calc(60vh / var(--z, 1))">${Object.values(CMDS).filter(c => c.key).map(c => `<div class="row" style="padding:0 8px"><span class="nm">${esc(c.label)}</span><kbd>${esc(c.key)}</kbd></div>`).join('')}</div>` }) },
     'help.install': { label: 'Help: Install Barn IDE as an App', run: installApp },
     'help.update': { label: 'Help: Check for Updates…', run: () => Updater.pending ? Updater.show() : Updater.check(true) },
     'help.about': { label: 'Help: About', run: async () => { await Updater.info(); dialog({ title: 'Barn IDE', html: `<p>An open source code editor for Android tablets and the web.</p><p>Version ${esc(Updater.versionText())} · files are kept on this device.</p><p><a class="linkbtn" style="display:inline" data-cmd="help.update">Check for updates</a></p><p class="muted" style="font-size:12px">Editor engine: Monaco Editor (MIT License). Icons: Codicons (CC BY 4.0). ZIP: JSZip (MIT).</p>` }); } }
@@ -1673,11 +1686,11 @@ btn.addEventListener('click', () => {
     File: ['file.newFile', 'file.newFolder', 'project.new', '-', 'project.menu', 'project.importFolder', 'file.import', 'project.importZip', 'git.clone', '-', 'file.save', 'file.saveAll', ['file.autoSave', () => opt.autoSave], '-', 'file.download', 'project.export', '-', 'file.revert', 'file.close', 'file.closeAll', '-', 'settings', 'settings.json', 'view.colorTheme'],
     Edit: ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', '-', 'edit.find', 'edit.replace', '-', 'edit.findInFiles', '-', 'edit.comment', 'edit.format'],
     Selection: ['sel.all', 'sel.expand', 'sel.shrink', '-', 'sel.copyUp', 'sel.copyDown', 'sel.moveUp', 'sel.moveDown', '-', 'sel.cursorAbove', 'sel.cursorBelow', 'sel.nextOcc', 'sel.allOcc'],
-    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', '-', 'view.zoomIn', 'view.zoomOut', 'view.fullscreen'],
+    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],
     Go: ['view.quickOpen', 'go.line', 'go.symbol', 'go.def', '-', 'go.next', 'go.prev'],
     Run: ['preview.open', 'preview.reload', 'preview.popout', '-', 'run.file', 'run.selection'],
     Terminal: ['terminal.new', 'terminal.clear', '-', 'run.task', 'git.commit', 'git.pull'],
-    Agent: ['agent.toggle', 'agent.new', 'agent.split', 'agent.askSel', 'view.sessions'],
+    Agent: ['agent.toggle', 'agent.new', 'agent.split', 'agent.askSel', 'view.sessions', '-', 'agent.credits'],
     Help: ['help.welcome', 'help.keys', '-', 'help.update', 'help.install', 'help.about']
   };
   const menuItems = name => MENUS[name].map(x => {
@@ -1868,7 +1881,7 @@ btn.addEventListener('click', () => {
   Object.assign(IDE, {
     files: F, project: null, paths, isDir, listDir, openFile, createFile, setText, mkdir, deletePath, renamePath,
     openPreview, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
-    consoleLog: () => consoleLines, menu, showAgent, openSettings, toast, cmd
+    consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd
   });
 
   /* ================= boot ================= */

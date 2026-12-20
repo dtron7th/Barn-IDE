@@ -12,6 +12,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capawesome/capacitor-app-update": "^9.0.0",
+    "@revenuecat/purchases-capacitor": "^15.4.0",
     "@vscode/codicons": "0.0.36",
     "jszip": "3.10.1",
     "monaco-editor": "0.52.2"

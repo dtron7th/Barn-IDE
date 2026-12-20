@@ -7,7 +7,7 @@ Download: https://sozin-x.com/barn-ide.html
 - `www/` is the app itself (the same Barn IDE as https://sozin-x.com/barn-ide/, with the editor engine bundled so it works offline).
 - `android/` is the Android shell (Capacitor). App id: `com.sozinx.barnide`.
   `BarnFilesPlugin.java` adds the Save dialogs and Import Folder.
-- Every push is built by GitHub Actions (`.github/workflows/barn-ide-apk.yml`):
+- Every push is built by GitHub Actions (`.github/workflows/barn-ide-apk.yml`; the copy in `github-workflow/` is there because the file has to be moved into `.github/workflows/` by hand once):
   - **BarnIDE-apk**: an APK to install straight away for testing.
   - **BarnIDE-play**: the .aab for Google Play. With the `PLAY_SERVICE_ACCOUNT_JSON` secret it is sent to Google Play by itself.
   - A **GitHub release** "Barn IDE 1.2.N" with the APK (when the keystore secrets are set).
@@ -19,6 +19,11 @@ Every start, Barn IDE checks for a new version and shows the update window (Late
 - Help › Check for Updates checks by hand. Settings › Update › Mode turns the start-up check off.
 
 To publish an update: change files in `www/`, then commit and push with GitHub Desktop. The commit message becomes the "What's new" text.
+
+## Barn Agent credits
+People can buy credits in the app (Google Play, through RevenueCat) to use Barn Agent without their own Anthropic key.
+The credits server is in `server/` — see `server/README.md` for the one-time setup, and `Deploy Credits Server.bat` to deploy it.
+Until `www/js/config.js` is filled in, credits stay hidden and Barn Agent uses each person's own key.
 
 ## Secrets (Settings > Secrets and variables > Actions)
 - `BARN_IDE_KEYSTORE` and `BARN_IDE_KEYSTORE_PASSWORD`: the signing key (keep the key file private, never in this repo).

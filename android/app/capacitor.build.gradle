@@ -10,6 +10,7 @@ android {
 dependencies {
     implementation project(':capacitor-app')
     implementation project(':capawesome-capacitor-app-update')
+    implementation project(':revenuecat-purchases-capacitor')
 
 }
 

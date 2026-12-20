@@ -129,7 +129,26 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
   }
 
   /* ---------- API ---------- */
-  async function call(s, signal) {
+  /* Who pays: your own Anthropic key, or Barn credits (Settings › Barn Agent › Billing) */
+  function useCredits() {
+    const billing = typeof Settings !== 'undefined' ? Settings.get('barnAgent.billing') : 'auto';
+    if (billing === 'ownKey') return false;
+    if (billing === 'credits') return true;
+    return !setting('barn.anthropicKey', '') && typeof Account !== 'undefined' && Account.ready();
+  }
+
+  async function call(s, signal, turn) {
+    if (useCredits()) {
+      if (!Account.ready()) throw Object.assign(new Error('Barn credits aren\'t set up in this version yet. Add your own Anthropic API key in Settings instead.'), { needsKey: true });
+      try {
+        const r = await Account.agent({ mode: s.mode === 'ultra' ? 'ultra' : 'normal', system: system(), tools: TOOLS, messages: s.api }, signal);
+        if (turn) turn.credits = (turn.credits || 0) + (r.creditsUsed || 0);
+        return r.message;
+      } catch (e) {
+        if (e.status === 402) throw Object.assign(new Error('You\'re out of Barn credits.'), { needsCredits: true });
+        throw e;
+      }
+    }
     const key = setting('barn.anthropicKey', '');
     if (!key) throw Object.assign(new Error('Add your Anthropic API key in Settings → AI agent to start.'), { needsKey: true });
     const ultra = s.mode === 'ultra';
@@ -160,7 +179,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     try {
       const maxSteps = typeof Settings !== 'undefined' ? +Settings.get('barnAgent.maxSteps') || 40 : 40;
       for (let i = 0; i < maxSteps; i++) {
-        const res = await call(s, ac.signal);
+        const res = await call(s, ac.signal, turn);
         s.api.push({ role: 'assistant', content: res.content });
         const texts = res.content.filter(b => b.type === 'text').map(b => b.text).filter(Boolean);
         const uses = res.content.filter(b => b.type === 'tool_use');
@@ -178,7 +197,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       }
     } catch (e) {
       if (e.name === 'AbortError') { turn.error = 'Stopped.'; trimDangling(s); }
-      else { turn.error = e.message; turn.needsKey = !!e.needsKey; trimDangling(s); }
+      else { turn.error = e.message; turn.needsKey = !!e.needsKey; turn.needsCredits = !!e.needsCredits; trimDangling(s); }
     } finally {
       turn.secs = Math.round((Date.now() - turn.start) / 1000);
       running.delete(sid);
@@ -252,18 +271,19 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     save(); renderAll();
   }
 
-  function turnHTML(t, live) {
+  function turnHTML(t, live, k) {
     let h = `<div class="msg-user">${esc(t.user)}</div>`;
     if (t.steps.length || t.notes.length) {
-      const stat = `${t.add || t.del ? ` <span class="add">+${t.add}</span> <span class="del">−${t.del}</span>` : ''}`;
+      const stat = `${t.add || t.del ? ` <span class="add">+${t.add}</span> <span class="del">−${t.del}</span>` : ''}${t.credits ? ` <span class="cr-used">· ${t.credits} credit${t.credits === 1 ? '' : 's'}</span>` : ''}`;
       h += `<details class="worked"${live ? ' open' : ''}><summary>${live ? 'Working' : 'Worked'} for ${fmtSecs(live ? Math.round((Date.now() - t.start) / 1000) : t.secs)}${stat}</summary>
         ${t.notes.map(n => `<div class="msg-agent" style="font-size:13px;color:var(--ink2);padding-left:18px">${md(n)}</div>`).join('')}
         ${t.steps.map(s => `<div class="step" data-open="${esc(s.path)}"><i class="codicon codicon-${s.err ? 'error' : stepIcon(s.name)}"></i>${esc(s.label)}${s.add || s.del ? ` <span class="add">+${s.add}</span> <span class="del">−${s.del}</span>` : ''}</div>`).join('')}
       </details>`;
     }
-    if (t.final) h += `<div class="msg-agent">${md(t.final)}</div>`;
+    if (t.final) h += `<div class="msg-agent">${md(t.final)}</div><div class="msg-tools">${!live && t.credits && !(t.steps.length || t.notes.length) ? `<span class="cr-used">${t.credits} credit${t.credits === 1 ? '' : 's'}</span>` : ''}<button class="linkbtn" data-act="report" data-k="${k}" title="Report this reply">Report</button></div>`;
     if (live) h += `<div class="status-line busy">Barn is working…</div>`;
-    if (t.error) h += t.needsKey
+    if (t.error && t.needsCredits) h += `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>Buy credits to keep going, or use your own Anthropic key.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" data-act="buy">Buy credits</button><button class="btn" data-act="settings">Use my own key</button></span></div>`;
+    else if (t.error) h += t.needsKey
       ? `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><button class="btn primary" data-act="settings">Open Settings</button></div>`
       : `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>Continue from where you left off?</span><button class="btn" data-act="resume">Resume session</button></div>`;
     return h;
@@ -285,7 +305,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       <div class="ap-log">${empty ? `<div class="ap-empty"><img src="icons/barn.svg" alt=""><h3>Barn Agent</h3>
           <p>Ask for a change and the agent edits your project files, then shows you what it did.</p>
           <div class="chips">${['Explain this file', 'Fix the errors in the console', 'Make the page mobile-friendly', 'Add a dark mode toggle'].map(c => `<button data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`
-        : s.turns.map((t, k) => turnHTML(t, busy && k === s.turns.length - 1)).join('') + (busy ? '' : `<div class="status-line">Barn is awaiting instructions</div>`)}
+        : s.turns.map((t, k) => turnHTML(t, busy && k === s.turns.length - 1, k)).join('') + (busy ? '' : `<div class="status-line">Barn is awaiting instructions</div>`)}
       </div>
       <div class="ap-input">
         <textarea rows="2" placeholder="Ask Barn to build, fix or explain…  (Enter to send)"></textarea>
@@ -293,6 +313,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
           <button class="i" data-act="attach" title="Mention the open file"><i class="codicon codicon-mention"></i></button>
           <button class="i" data-act="clearctx" title="Start this session over"><i class="codicon codicon-discard"></i></button>
           <span class="grow"></span>
+          ${useCredits() ? `<button class="i credits" data-act="buy" title="Barn credits — tap to buy more"><i class="codicon codicon-zap"></i><span class="cr-chip">${Account.balance ?? '…'}</span></button>` : ''}
           <select data-act="mode" title="Mode"><option value="normal"${s.mode !== 'ultra' ? ' selected' : ''}>Normal</option><option value="ultra"${s.mode === 'ultra' ? ' selected' : ''}>Ultra</option></select>
           <button class="send ${busy ? 'go' : ''}" data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Stop' : 'Send'}"><i class="codicon codicon-${busy ? 'debug-stop' : 'arrow-up'}"></i></button>
         </div>
@@ -322,7 +343,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     const s = sessions.find(x => x.id === sid), busy = running.has(sid);
     const log = $('.ap-log', p);
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-    log.innerHTML = s.turns.map((t, k) => turnHTML(t, busy && k === s.turns.length - 1)).join('');
+    log.innerHTML = s.turns.map((t, k) => turnHTML(t, busy && k === s.turns.length - 1, k)).join('');
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
   function renderList() {
@@ -342,7 +363,20 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     IDE.menu(btn, items.length ? items : [{ label: 'No sessions', disabled: true }]);
   }
 
+  async function reportTurn(s, k) {
+    const t = s.turns[k];
+    if (!t) return;
+    const r = await IDE.dialog({ title: 'Report this reply', text: 'Tell us what was wrong with it (harmful, offensive, or something else). The reply is sent with your note.',
+      fields: [{ id: 'why', type: 'area', label: 'What was wrong?', rows: 3 }],
+      buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Send report', value: 'ok', primary: true }] });
+    if (!r || r.btn !== 'ok') return;
+    if (typeof Account === 'undefined' || !Account.ready()) return IDE.toast('Reports can\'t be sent from this version yet.', 'err');
+    try { await Account.report(r.v.why, (t.final || '').slice(0, 4000)); IDE.toast('Thanks — your report was sent.', 'ok'); }
+    catch (e) { IDE.toast('Couldn\'t send the report: ' + e.message, 'err'); }
+  }
+
   function bind() {
+    if (typeof Account !== 'undefined') Account.onBalance(b => $$('.cr-chip').forEach(el => el.textContent = b));
     const area = $('#agentArea');
     area.addEventListener('click', e => {
       const pane = e.target.closest('.apane');
@@ -363,6 +397,8 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       else if (act === 'history') historyMenu(b, i);
       else if (act === 'resume') resume(sid);
       else if (act === 'settings') IDE.openSettings('agent');
+      else if (act === 'buy') Credits.open();
+      else if (act === 'report') reportTurn(s, +b.dataset.k);
       else if (act === 'attach') { const p = IDE.activePath(); if (p) { ta.value += (ta.value && !ta.value.endsWith(' ') ? ' ' : '') + '@' + p + ' '; ta.focus(); } }
       else if (act === 'clearctx') { if (!running.has(sid)) { s.api = []; s.turns = []; s.title = 'New session'; save(); renderAll(); } }
     });
@@ -386,6 +422,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
   }
 
   function init() {
+    if (typeof Account !== 'undefined' && Account.ready() && useCredits()) Account.refresh().catch(() => {});
     sessions = ls.get(KEY, []);
     panes = ls.get(PANES, []);
     bind();
