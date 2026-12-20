@@ -134,6 +134,9 @@ const Settings = (() => {
 
     /* ---------- Barn Agent ---------- */
     ['barnAgent.billing', 'Barn Agent', '', 'enum', 'auto', 'Who pays for Barn Agent: Barn credits (bought in the app) or your own Anthropic API key.', { enum: ['auto', 'credits', 'ownKey'], enumDesc: ['Use your own key when you have added one, otherwise Barn credits.', 'Always use Barn credits.', 'Always use your own Anthropic API key.'] }],
+    ['graph.snapToGrid', 'Graph', '', 'boolean', true, 'Snap blocks to the grid when you move them in the Code Graph.', {}],
+    ['graph.gridSize', 'Graph', '', 'number', 16, 'Size of the Code Graph grid in pixels.', { min: 4, max: 128 }],
+    ['graph.showCode', 'Graph', '', 'boolean', true, 'Show a short code preview inside plain statement blocks.', {}],
     ['barnAgent.usage.hourlyLimit', 'Barn Agent', 'Usage', 'number', 0, 'Most Barn Agent usage allowed in any 60 minutes, in credits (1 credit = 1¢; with your own key this is the estimated cost in cents). The agent waits when it is reached. 0 means no limit.', { min: 0, max: 100000 }],
     ['barnAgent.usage.weeklyLimit', 'Barn Agent', 'Usage', 'number', 0, 'Most Barn Agent usage allowed in one week, in credits (1 credit = 1¢). The agent waits until the week resets. 0 means no limit.', { min: 0, max: 1000000 }],
     ['barnAgent.usage.weekStartsOn', 'Barn Agent', 'Usage', 'enum', 'monday', 'The day your usage week starts and the weekly limit resets (at midnight).', { enum: ['monday', 'sunday'] }],
@@ -161,7 +164,7 @@ const Settings = (() => {
   const BY = Object.fromEntries(S.map(s => [s.id, s]));
   const COMMON = ['window.uiScale', 'editor.fontSize', 'files.autoSave', 'workbench.colorTheme', 'editor.tabSize', 'editor.wordWrap', 'editor.minimap.enabled', 'editor.lineNumbers',
     'editor.renderWhitespace', 'editor.cursorStyle', 'editor.fontFamily', 'files.exclude', 'barn.touchLayout', 'livePreview.autoRefresh'];
-  const CATS = ['Text Editor', 'Workbench', 'Files', 'Explorer', 'Search', 'Terminal', 'Live Preview', 'Git', 'Barn Agent', 'Accounts', 'Update', 'Touch & Tablet'];
+  const CATS = ['Text Editor', 'Workbench', 'Files', 'Explorer', 'Search', 'Terminal', 'Live Preview', 'Git', 'Barn Agent', 'Graph', 'Accounts', 'Update', 'Touch & Tablet'];
 
   let user = {};
   const listeners = [];

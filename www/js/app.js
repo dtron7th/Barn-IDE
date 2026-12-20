@@ -1618,6 +1618,7 @@ btn.addEventListener('click', () => {
     'agent.askSel': { label: 'Agent: Ask About Selection', run: () => askAgentSelection() },
     'agent.credits': { label: 'Agent: Buy Credits…', run: () => Credits.open() },
     'agent.usage': { label: 'Agent: Show Usage', run: () => Usage.open() },
+    'view.graph': { label: 'View: Open Code Graph', run: () => Graph.open() },
     'panel.toggle': { label: 'View: Toggle Panel', key: 'Ctrl+J', run: () => togglePanel() },
     'panel.max': { label: 'View: Maximize Panel', run: () => $('#panel').classList.toggle('max') },
     'panel.problems': { label: 'View: Show Problems', run: () => showPanel('problems', true) },
@@ -1687,7 +1688,7 @@ btn.addEventListener('click', () => {
     File: ['file.newFile', 'file.newFolder', 'project.new', '-', 'project.menu', 'project.importFolder', 'file.import', 'project.importZip', 'git.clone', '-', 'file.save', 'file.saveAll', ['file.autoSave', () => opt.autoSave], '-', 'file.download', 'project.export', '-', 'file.revert', 'file.close', 'file.closeAll', '-', 'settings', 'settings.json', 'view.colorTheme'],
     Edit: ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', '-', 'edit.find', 'edit.replace', '-', 'edit.findInFiles', '-', 'edit.comment', 'edit.format'],
     Selection: ['sel.all', 'sel.expand', 'sel.shrink', '-', 'sel.copyUp', 'sel.copyDown', 'sel.moveUp', 'sel.moveDown', '-', 'sel.cursorAbove', 'sel.cursorBelow', 'sel.nextOcc', 'sel.allOcc'],
-    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],
+    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', 'view.graph', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],
     Go: ['view.quickOpen', 'go.line', 'go.symbol', 'go.def', '-', 'go.next', 'go.prev'],
     Run: ['preview.open', 'preview.reload', 'preview.popout', '-', 'run.file', 'run.selection'],
     Terminal: ['terminal.new', 'terminal.clear', '-', 'run.task', 'git.commit', 'git.pull'],
@@ -1882,7 +1883,8 @@ btn.addEventListener('click', () => {
   Object.assign(IDE, {
     files: F, project: null, paths, isDir, listDir, openFile, createFile, setText, mkdir, deletePath, renamePath,
     openPreview, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
-    consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd
+    consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd, langOf,
+    getText: p => { const r = F.get(p); return r ? (r.model && !r.model.isDisposed() ? r.model.getValue() : r.text || '') : ''; }
   });
 
   /* ================= boot ================= */

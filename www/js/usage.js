@@ -211,8 +211,8 @@ const Usage = (() => {
       const a = e.target.closest('[data-us]')?.dataset.us;
       if (a === 'close') close();
       else if (a === 'buy') { close(); if (typeof Credits !== 'undefined') Credits.open(); }
-      else if (a === 'limits') { close(); window.IDE?.openSettings('@id:barnagent.usage'); }
-      else if (a === 'key') { close(); window.IDE?.openSettings('@id:barnagent.billing anthropic'); }
+      else if (a === 'limits') { close(); IDE.openSettings('@id:barnagent.usage'); }
+      else if (a === 'key') { close(); IDE.openSettings('@id:barnagent.billing anthropic'); }
       else if (a === 'csv') csv();
     });
     document.addEventListener('keydown', onKey);
@@ -226,7 +226,7 @@ const Usage = (() => {
       status();
       if (box) render();
       const w = +G('barnAgent.usage.lowCreditsWarning', 20) || 0;
-      if (b != null && w && b <= w && !lowWarned && creditsMode()) { lowWarned = true; window.IDE?.toast?.(`Only ${b} Barn credit${b === 1 ? '' : 's'} left. Tap Usage in the status bar to buy more.`, 'err', 6000); }
+      if (b != null && w && b <= w && !lowWarned && creditsMode()) { lowWarned = true; IDE.toast?.(`Only ${b} Barn credit${b === 1 ? '' : 's'} left. Tap Usage in the status bar to buy more.`, 'err', 6000); }
       if (b != null && b > w) lowWarned = false;
     });
     if (typeof Settings !== 'undefined' && Settings.on) Settings.on(() => { status(); if (box) render(); });
