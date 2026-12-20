@@ -67,6 +67,7 @@ const Updater = (() => {
     location.href = o.url;
   }
   async function oneFile(o, now, later) {
+    if (o.browser) return fromBrowser(o, later);
     if (o.ready) {                          // already downloaded: open Downloads, where the one file sits
       try { await ApkUpdate.openDownloads(); } catch {}
       say(`Tap ${UPDATE_FILE} in Downloads to install Barn IDE ${o.version} — your projects stay.`);
@@ -76,7 +77,11 @@ const Updater = (() => {
     try { await window.IDE?.cmd?.('file.saveAll'); } catch {}
     if (!ApkUpdate) return fromBrowser(o, later);
     try { await ApkUpdate.download({ url: o.url, fileName: UPDATE_FILE, title: 'Barn IDE ' + o.version }); }
-    catch { return fromBrowser(o, later); }
+    catch (e) {                             // show why, instead of quietly making another browser copy
+      say(`The app could not download the update itself (${e?.message || e?.code || e}). Tap "Download in browser" to get it the old way.`);
+      o.browser = true; now.textContent = 'Download in browser'; now.disabled = false; later.disabled = false;
+      return;
+    }
     say(`Downloading Barn IDE ${o.version}…`); progress(0);
     later.disabled = false; later.textContent = 'Hide';
     later.onclick = () => { box?.remove(); box = null; badge(false); };
