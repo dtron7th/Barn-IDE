@@ -134,6 +134,10 @@ const Settings = (() => {
 
     /* ---------- Barn Agent ---------- */
     ['barnAgent.billing', 'Barn Agent', '', 'enum', 'auto', 'Who pays for Barn Agent: Barn credits (bought in the app) or your own Anthropic API key.', { enum: ['auto', 'credits', 'ownKey'], enumDesc: ['Use your own key when you have added one, otherwise Barn credits.', 'Always use Barn credits.', 'Always use your own Anthropic API key.'] }],
+    ['barnAgent.usage.hourlyLimit', 'Barn Agent', 'Usage', 'number', 0, 'Most Barn Agent usage allowed in any 60 minutes, in credits (1 credit = 1¢; with your own key this is the estimated cost in cents). The agent waits when it is reached. 0 means no limit.', { min: 0, max: 100000 }],
+    ['barnAgent.usage.weeklyLimit', 'Barn Agent', 'Usage', 'number', 0, 'Most Barn Agent usage allowed in one week, in credits (1 credit = 1¢). The agent waits until the week resets. 0 means no limit.', { min: 0, max: 1000000 }],
+    ['barnAgent.usage.weekStartsOn', 'Barn Agent', 'Usage', 'enum', 'monday', 'The day your usage week starts and the weekly limit resets (at midnight).', { enum: ['monday', 'sunday'] }],
+    ['barnAgent.usage.lowCreditsWarning', 'Barn Agent', 'Usage', 'number', 20, 'Warn when your Barn credits drop to this many or fewer. 0 turns the warning off.', { min: 0, max: 100000 }],
     ['barnAgent.defaultMode', 'Barn Agent', '', 'enum', 'normal', 'Mode new agent sessions start in.', { enum: ['normal', 'ultra'], enumDesc: ['Faster and cheaper (Normal model).', 'Strongest model, longer answers (Ultra model).'] }],
     ['barnAgent.normalModel', 'Barn Agent', '', 'string', 'claude-sonnet-5-5', 'Anthropic model used in Normal mode.', {}],
     ['barnAgent.ultraModel', 'Barn Agent', '', 'string', 'claude-opus-5-5', 'Anthropic model used in Ultra mode.', {}],

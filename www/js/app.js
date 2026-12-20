@@ -1617,6 +1617,7 @@ btn.addEventListener('click', () => {
     'agent.split': { label: 'Agent: Split Session Pane', run: () => { showAgent(true); Agent.split(); } },
     'agent.askSel': { label: 'Agent: Ask About Selection', run: () => askAgentSelection() },
     'agent.credits': { label: 'Agent: Buy Credits…', run: () => Credits.open() },
+    'agent.usage': { label: 'Agent: Show Usage', run: () => Usage.open() },
     'panel.toggle': { label: 'View: Toggle Panel', key: 'Ctrl+J', run: () => togglePanel() },
     'panel.max': { label: 'View: Maximize Panel', run: () => $('#panel').classList.toggle('max') },
     'panel.problems': { label: 'View: Show Problems', run: () => showPanel('problems', true) },
@@ -1690,7 +1691,7 @@ btn.addEventListener('click', () => {
     Go: ['view.quickOpen', 'go.line', 'go.symbol', 'go.def', '-', 'go.next', 'go.prev'],
     Run: ['preview.open', 'preview.reload', 'preview.popout', '-', 'run.file', 'run.selection'],
     Terminal: ['terminal.new', 'terminal.clear', '-', 'run.task', 'git.commit', 'git.pull'],
-    Agent: ['agent.toggle', 'agent.new', 'agent.split', 'agent.askSel', 'view.sessions', '-', 'agent.credits'],
+    Agent: ['agent.toggle', 'agent.new', 'agent.split', 'agent.askSel', 'view.sessions', '-', 'agent.usage', 'agent.credits'],
     Help: ['help.welcome', 'help.keys', '-', 'help.update', 'help.install', 'help.about']
   };
   const menuItems = name => MENUS[name].map(x => {
@@ -1905,6 +1906,7 @@ btn.addEventListener('click', () => {
     await openProject(list.find(p => p.id === last)?.id || list[0].id);
     Agent.init();
     Updater.init();
+    Usage.init();
   }
   boot().catch(e => { console.error(e); toast('Barn IDE failed to start: ' + e.message, 'err', 10000); });
 })();

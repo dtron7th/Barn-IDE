@@ -143,6 +143,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       try {
         const r = await Account.agent({ mode: s.mode === 'ultra' ? 'ultra' : 'normal', system: system(), tools: TOOLS, messages: s.api }, signal);
         if (turn) turn.credits = (turn.credits || 0) + (r.creditsUsed || 0);
+        if (typeof Usage !== 'undefined') Usage.record({ s, message: r.message, credits: r.creditsUsed, paid: 'credits' });
         return r.message;
       } catch (e) {
         if (e.status === 402) throw Object.assign(new Error('You\'re out of Barn credits.'), { needsCredits: true });
@@ -163,7 +164,9 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       try { const j = await r.json(); m += ': ' + (j.error?.message || JSON.stringify(j)); } catch {}
       throw new Error(m);
     }
-    return r.json();
+    const j = await r.json();
+    if (typeof Usage !== 'undefined') Usage.record({ s, message: j, paid: 'key' });
+    return j;
   }
 
   async function send(sid, text) {
@@ -179,6 +182,8 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     try {
       const maxSteps = typeof Settings !== 'undefined' ? +Settings.get('barnAgent.maxSteps') || 40 : 40;
       for (let i = 0; i < maxSteps; i++) {
+        const blk = typeof Usage !== 'undefined' && Usage.blocked();
+        if (blk) throw Object.assign(new Error(blk.text), { limit: true });
         const res = await call(s, ac.signal, turn);
         s.api.push({ role: 'assistant', content: res.content });
         const texts = res.content.filter(b => b.type === 'text').map(b => b.text).filter(Boolean);
@@ -197,7 +202,7 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       }
     } catch (e) {
       if (e.name === 'AbortError') { turn.error = 'Stopped.'; trimDangling(s); }
-      else { turn.error = e.message; turn.needsKey = !!e.needsKey; turn.needsCredits = !!e.needsCredits; trimDangling(s); }
+      else { turn.error = e.message; turn.needsKey = !!e.needsKey; turn.needsCredits = !!e.needsCredits; turn.limit = !!e.limit; trimDangling(s); }
     } finally {
       turn.secs = Math.round((Date.now() - turn.start) / 1000);
       running.delete(sid);
@@ -282,7 +287,8 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
     }
     if (t.final) h += `<div class="msg-agent">${md(t.final)}</div><div class="msg-tools">${!live && t.credits && !(t.steps.length || t.notes.length) ? `<span class="cr-used">${t.credits} credit${t.credits === 1 ? '' : 's'}</span>` : ''}<button class="linkbtn" data-act="report" data-k="${k}" title="Report this reply">Report</button></div>`;
     if (live) h += `<div class="status-line busy">Barn is working…</div>`;
-    if (t.error && t.needsCredits) h += `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>Buy credits to keep going, or use your own Anthropic key.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" data-act="buy">Buy credits</button><button class="btn" data-act="settings">Use my own key</button></span></div>`;
+    if (t.error && t.limit) h += `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>You can raise or turn off the limit in Usage settings.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" data-act="usage">View usage</button><button class="btn" data-act="limits">Change limits</button></span></div>`;
+    else if (t.error && t.needsCredits) h += `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>Buy credits to keep going, or use your own Anthropic key.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" data-act="buy">Buy credits</button><button class="btn" data-act="settings">Use my own key</button></span></div>`;
     else if (t.error) h += t.needsKey
       ? `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><button class="btn primary" data-act="settings">Open Settings</button></div>`
       : `<div class="status-line err">${esc(t.error)}</div><div class="card-resume"><span>Continue from where you left off?</span><button class="btn" data-act="resume">Resume session</button></div>`;
@@ -398,6 +404,8 @@ ${act ? `\nThe file open in the editor: ${act}` : ''}${sel ? `\nThe user's selec
       else if (act === 'resume') resume(sid);
       else if (act === 'settings') IDE.openSettings('agent');
       else if (act === 'buy') Credits.open();
+      else if (act === 'usage') Usage.open();
+      else if (act === 'limits') IDE.openSettings('@id:barnagent.usage');
       else if (act === 'report') reportTurn(s, +b.dataset.k);
       else if (act === 'attach') { const p = IDE.activePath(); if (p) { ta.value += (ta.value && !ta.value.endsWith(' ') ? ' ' : '') + '@' + p + ' '; ta.focus(); } }
       else if (act === 'clearctx') { if (!running.has(sid)) { s.api = []; s.turns = []; s.title = 'New session'; save(); renderAll(); } }
