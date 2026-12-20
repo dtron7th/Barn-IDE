@@ -68,6 +68,20 @@ public class BarnFilesPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** The installed version, for the update window (backup for the App plugin's getInfo). */
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            JSObject r = new JSObject();
+            r.put("version", pi.versionName);
+            r.put("build", String.valueOf(android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode));
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("No version info", e);
+        }
+    }
+
     @PluginMethod
     public void pickFolder(PluginCall call) {
         startActivityForResult(call, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "folderResult");

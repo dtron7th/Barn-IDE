@@ -19,7 +19,11 @@ const Updater = (() => {
   const toast = (m, k) => window.IDE?.toast ? IDE.toast(m, k) : console.log(m);
 
   async function info() {
-    if (AppInfo) { try { const i = await AppInfo.getInfo(); current = { version: i.version, build: +i.build || 0 }; } catch {} }
+    if (!native) return current;
+    // ask Capacitor's App plugin, then Barn IDE's own plugin, for the installed version
+    for (const get of [() => AppInfo.getInfo(), () => Cap.registerPlugin('BarnFiles').appInfo()]) {
+      try { const i = await get(); if (i && +i.build) { current = { version: i.version || current.version, build: +i.build }; break; } } catch {}
+    }
     return current;
   }
 
