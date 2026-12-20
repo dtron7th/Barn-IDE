@@ -10,6 +10,8 @@ const Graph = (() => {
   const ICON = { function: 'symbol-method', class: 'symbol-class', branch: 'git-merge', loop: 'sync', try: 'shield', return: 'debug-step-out', import: 'package', var: 'symbol-variable',
     call: 'debug-step-over', element: 'code', text: 'symbol-text', rule: 'symbol-color', at: 'symbol-namespace', prop: 'symbol-property', block: 'symbol-structure', stmt: 'symbol-misc' };
   const BODY = { function: 'Body', class: 'Members', branch: 'True', loop: 'Loop Body', try: 'Try', element: 'Children', rule: 'Properties', at: 'Rules', block: 'Body', call: 'Callback', var: 'Value', import: 'Body', stmt: 'Body', return: 'Body' };
+  const HEAD = { function: '#8f3646', class: '#4c4489', branch: '#6a5f22', loop: '#6a5f22', try: '#6a5f22', var: '#2c6a4a', call: '#245f80', return: '#7b2f45', import: '#7a4a1e',
+    element: '#1f6668', text: '#45474d', rule: '#3d4f86', at: '#3d4f86', prop: '#2c6a4a', block: '#45474d', stmt: '#45474d' };
   const PINC = { function: '#e06c75', class: '#b48ead', branch: '#d19a66', loop: '#d19a66', var: '#98c379', call: '#61afef', return: '#c678dd', import: '#e5c07b', element: '#56b6c2', rule: '#56b6c2', at: '#56b6c2', prop: '#98c379', text: '#abb2bf', try: '#d19a66', block: '#abb2bf', stmt: '#abb2bf' };
 
   let el = null, path = '', lang = '', src = '', nodes = [], flat = [], byKey = new Map(), st = null;
@@ -43,17 +45,22 @@ const Graph = (() => {
   const visible = () => { const out = []; const go = l => l.forEach(n => { out.push(n); if (n.body && !collapsed(n)) go(n.body); }); go(nodes); return out; };
 
   /* ---------- drawing ---------- */
+  const FIELD = { var: 'Value', call: 'Arg', text: 'Text', prop: 'Value', return: 'Value', import: 'Module', loop: 'Over', try: 'With', branch: 'Condition', stmt: 'Value', block: 'Value', element: 'Attr', rule: 'Value', at: 'Value' };
   function nodeHTML(n) {
     const own = src.slice(n.s, n.body ? n.he : n.e);
     const code = G('graph.showCode', true) && (n.kind === 'stmt' || n.kind === 'block' || (!n.pins.length && n.kind !== 'element')) ? own.split('\n').slice(0, 6).join('\n') : '';
-    const kids = n.body ? n.body.length : 0;
-    return `<div class="gn-h gk-${n.kind}"><i class="codicon codicon-${ICON[n.kind] || 'symbol-misc'}"></i><span class="gn-t">${esc(n.title)}</span>
-        ${n.body ? `<button class="gn-col" data-col title="${collapsed(n) ? 'Expand' : 'Collapse'}"><i class="codicon codicon-chevron-${collapsed(n) ? 'right' : 'down'}"></i>${collapsed(n) && kids ? kids : ''}</button>` : ''}</div>
-      ${n.note ? `<div class="gn-note">${esc(n.note)}</div>` : ''}
+    const kids = n.body ? n.body.length : 0, col = n.body && collapsed(n);
+    const head = `<div class="gn-h" style="--hc:${HEAD[n.kind] || HEAD.stmt}">
+        ${n.body ? `<button class="gn-col" data-col title="${col ? 'Expand' : 'Collapse'}"><i class="codicon codicon-chevron-${col ? 'right' : 'down'}"></i></button>` : '<span class="gn-dot"></span>'}
+        <span class="gn-t">${esc(n.title)}</span>${col && kids ? `<span class="gn-badge">${kids}</span>` : ''}
+        <i class="codicon codicon-${ICON[n.kind] || 'symbol-misc'} gn-ic"></i></div>`;
+    if (col) return head + `<span class="sk in flow" data-pin="in"></span><span class="sk out flow" data-pin="next"></span>`;
+    return head + `${n.note ? `<div class="gn-note"><i class="codicon codicon-comment"></i>${esc(n.note)}</div>` : ''}
       <div class="gn-rows">
-        <div class="gn-row"><span class="pin ex" data-pin="in"></span><span class="grow"></span>${n.kind === 'loop' ? '<span class="lbl">Completed</span>' : ''}<span class="pin ex out" data-pin="next" title="Then (next block)"></span></div>
-        ${n.body ? `<div class="gn-row"><span class="grow"></span><span class="lbl">${BODY[n.kind] || 'Body'}</span><span class="pin ex out body" data-pin="body" title="${BODY[n.kind] || 'Body'} (blocks inside)"></span></div>` : ''}
-        ${n.pins.map(p => `<div class="gn-row"><span class="pin d" style="--pc:${PINC[n.kind] || '#abb2bf'}"></span>${p.name ? `<span class="lbl">${esc(p.name)}</span>` : ''}${p.val ? `<span class="val">${esc(p.val)}</span>` : ''}</div>`).join('')}
+        <div class="gn-row out"><span class="lbl">${n.kind === 'loop' ? 'Completed' : 'Next'}</span><span class="sk out flow" data-pin="next" title="Next block"></span></div>
+        ${n.body ? `<div class="gn-row out"><span class="lbl">${BODY[n.kind] || 'Body'}</span><span class="sk out body" data-pin="body" title="${BODY[n.kind] || 'Body'}: blocks inside"></span></div>` : ''}
+        <div class="gn-row in"><span class="sk in flow" data-pin="in"></span><span class="lbl">Run</span></div>
+        ${n.pins.map((p, i) => `<div class="gn-field"><span class="sk in data" style="--pc:${PINC[n.kind] || '#a1a1aa'}"></span><span class="fl">${esc(p.name || FIELD[n.kind] + (n.kind === 'call' ? ' ' + (i + 1) : ''))}</span><span class="fv">${esc(p.val || '—')}</span></div>`).join('')}
       </div>${code ? `<pre class="gn-code">${esc(code)}</pre>` : ''}`;
   }
   function render() {
@@ -63,7 +70,7 @@ const Graph = (() => {
     const frag = document.createDocumentFragment();
     for (const n of vis) {
       const d = document.createElement('div');
-      d.className = 'gn' + (sel.has(n.key) ? ' sel' : '') + (n.depth === 0 ? ' top' : '');
+      d.className = 'gn' + (sel.has(n.key) ? ' sel' : '') + (n.depth === 0 ? ' top' : '') + (n.body && collapsed(n) ? ' collapsed' : '');
       d.dataset.k = n.key;
       d.innerHTML = nodeHTML(n);
       frag.appendChild(d);
@@ -75,7 +82,8 @@ const Graph = (() => {
     for (const n of vis) {
       n.el.style.transform = `translate(${n.x}px,${n.y}px)`;
       n.pinPos = {};
-      n.el.querySelectorAll('[data-pin]').forEach(p => { n.pinPos[p.dataset.pin] = { x: p.offsetLeft + p.offsetWidth / 2 + p.offsetParent.offsetLeft, y: p.offsetTop + p.offsetHeight / 2 + p.offsetParent.offsetTop }; });
+      const nr = n.el.getBoundingClientRect(), f = nr.width / (n.el.offsetWidth || 1) || 1;
+      n.el.querySelectorAll('[data-pin]').forEach(p => { const r = p.getBoundingClientRect(); n.pinPos[p.dataset.pin] = { x: (r.left + r.width / 2 - nr.left) / f, y: (r.top + r.height / 2 - nr.top) / f }; });
     }
     wires();
     applyView();
@@ -93,7 +101,8 @@ const Graph = (() => {
     function one(n, x, y) {
       place(n, x, y);
       let r = n.x + n.w, b = n.y + n.h;
-      if (n.body && n.body.length && !collapsed(n)) { const c = chain(n.body, n.x + 36, n.y + n.h + vgap); r = Math.max(r, c.r); b = Math.max(b, c.b); }
+      // blocks inside run to the right and a little below, so wires flow left to right like Blender
+      if (n.body && n.body.length && !collapsed(n)) { const c = chain(n.body, n.x + n.w + gap, n.y + Math.min(n.h, 56) + vgap); r = Math.max(r, c.r); b = Math.max(b, c.b); }
       return { r, b };
     }
     let y = 0;
@@ -110,8 +119,9 @@ const Graph = (() => {
     const go = (list, top) => list.forEach((n, i) => {
       if (!n.el) return;
       const nx = list[i + 1];
-      if (!top && nx && nx.el) { const a = pin(n, 'next'), b = pin(nx, 'in'); if (a && b) h += wirePath(a, b, 'w-ex'); }
-      if (n.body && !collapsed(n) && n.body[0] && n.body[0].el) { const a = pin(n, 'body'), b = pin(n.body[0], 'in'); if (a && b) h += wirePath(a, b, 'w-body'); }
+      const hot = m => sel.has(n.key) || sel.has(m.key) ? ' hot' : '';
+      if (!top && nx && nx.el) { const a = pin(n, 'next'), b = pin(nx, 'in'); if (a && b) h += wirePath(a, b, 'w-ex' + hot(nx)); }
+      if (n.body && !collapsed(n) && n.body[0] && n.body[0].el) { const a = pin(n, 'body'), b = pin(n.body[0], 'in'); if (a && b) h += wirePath(a, b, 'w-body' + hot(n.body[0])); }
       if (n.body && !collapsed(n)) go(n.body, false);
     });
     go(nodes, true);
@@ -252,23 +262,37 @@ const Graph = (() => {
     const groups = [...(refs.length ? [['References', refs]] : []), ...Object.entries(L.cats)];
     menuEl = document.createElement('div');
     menuEl.className = 'gm';
-    menuEl.innerHTML = `<div class="gm-head"><i class="codicon codicon-search"></i><input placeholder="Search blocks…" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
-      <div class="gm-ctx">${target ? (target.into ? `Inside <b>${esc(target.into.title)}</b>` : `After <b>${esc(target.after.title)}</b>`) : selN.length ? `Connects to <b>${esc(selN[selN.length - 1].title)}</b>` : L.key === 'html' && flat.some(n => n.tag === 'body') ? 'Inside <b>&lt;body&gt;</b>' : 'At the end of the file'}</div><div class="gm-list"></div>`;
+    const where = target ? (target.into ? `Inside <b>${esc(target.into.title)}</b>` : `After <b>${esc(target.after.title)}</b>`) : selN.length ? `Connects to <b>${esc(selN[selN.length - 1].title)}</b>` : L.key === 'html' && flat.some(n => n.tag === 'body') ? 'Inside <b>&lt;body&gt;</b>' : 'At the end of the file';
+    menuEl.innerHTML = `<div class="gm-head"><span class="gm-title">Add</span><span class="gm-ctx">${where}</span></div>
+      <div class="gm-search"><i class="codicon codicon-search"></i><input placeholder="Search…" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
+      <div class="gm-body"><div class="gm-cats"></div><div class="gm-list"></div></div>`;
     $('.gw-view', el).appendChild(menuEl);
-    const list = $('.gm-list', menuEl), input = $('input', menuEl);
-    let items = [], hi = 0;
+    const list = $('.gm-list', menuEl), cats = $('.gm-cats', menuEl), input = $('input', menuEl);
+    let items = [], hi = 0, cur = groups[0] ? groups[0][0] : '';
+    const CAT_IC = { References: 'references', 'Flow Control': 'git-merge', Loops: 'sync', Functions: 'symbol-method', Variables: 'symbol-variable', Classes: 'symbol-class', Types: 'symbol-structure', Comments: 'comment',
+      Output: 'output', Modules: 'package', Imports: 'package', Includes: 'package', Usings: 'package', Math: 'symbol-operator', Collections: 'symbol-array', Containers: 'symbol-array', 'Arrays & Objects': 'symbol-array',
+      'Page (DOM)': 'browser', Files: 'file', Memory: 'server', Unity: 'game', Exceptions: 'error', Structure: 'layout', Text: 'symbol-text', Lists: 'list-unordered', Media: 'file-media', Forms: 'checklist', Head: 'settings', Selectors: 'symbol-color',
+      Layout: 'layout', Flexbox: 'layout', Grid: 'layout', Box: 'primitive-square', Background: 'paintcan', Effects: 'sparkle', Queries: 'search', Changes: 'edit', Tables: 'table' };
     function draw() {
       const q = input.value.trim().toLowerCase();
       items = [];
+      menuEl.classList.toggle('searching', !!q);
+      if (!q) {
+        cats.innerHTML = groups.map(([c, arr]) => `<button class="gm-c${c === cur ? ' on' : ''}" data-c="${esc(c)}"><i class="codicon codicon-${CAT_IC[c] || 'symbol-misc'}"></i><span>${esc(c)}</span><em>${arr.length}</em></button>`).join('');
+        const g = groups.find(x => x[0] === cur) || groups[0];
+        list.innerHTML = g ? g[1].map(it => { const i = items.length; items.push({ cat: g[0], code: it[1] }); return `<button class="gm-it${i === hi ? ' hi' : ''}" data-i="${i}"><span>${esc(it[0])}</span><code>${esc(it[1].split('\n')[0].slice(0, 34))}</code></button>`; }).join('') : '';
+        return;
+      }
       let h = '';
-      for (const [cat, arr] of groups) {
-        const hits = arr.filter(([label, code]) => !q || label.toLowerCase().includes(q) || cat.toLowerCase().includes(q) || code.toLowerCase().includes(q));
-        if (!hits.length) continue;
-        h += `<div class="gm-cat">${esc(cat)}</div>`;
-        for (const it of hits) { h += `<button class="gm-it${items.length === hi ? ' hi' : ''}" data-i="${items.length}"><i class="codicon codicon-${it[2] || 'symbol-snippet'}"></i><span>${esc(it[0])}</span><code>${esc(it[1].split('\n')[0].slice(0, 40))}</code></button>`; items.push({ cat, code: it[1] }); }
+      for (const [cat, arr] of groups) for (const it of arr) {
+        if (!(it[0].toLowerCase().includes(q) || cat.toLowerCase().includes(q) || it[1].toLowerCase().includes(q))) continue;
+        const i = items.length; items.push({ cat, code: it[1] });
+        h += `<button class="gm-it${i === hi ? ' hi' : ''}" data-i="${i}"><span>${esc(it[0])}</span><code>${esc(cat)}</code></button>`;
       }
       list.innerHTML = h || '<p class="gm-none">No blocks match.</p>';
     }
+    cats.addEventListener('pointerover', e => { const c = e.target.closest('[data-c]'); if (c && c.dataset.c !== cur && e.pointerType === 'mouse') { cur = c.dataset.c; hi = 0; draw(); } });
+    cats.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) { cur = c.dataset.c; hi = 0; draw(); } });
     function pick(i) {
       const it = items[i]; if (!it) return;
       closeMenu();
@@ -286,6 +310,7 @@ const Graph = (() => {
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { hi = Math.min(items.length - 1, hi + 1); draw(); list.querySelector('.hi')?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { hi = Math.max(0, hi - 1); draw(); list.querySelector('.hi')?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
+      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !input.value) { const i = groups.findIndex(g => g[0] === cur); cur = groups[(i + (e.key === 'ArrowRight' ? 1 : groups.length - 1)) % groups.length][0]; hi = 0; draw(); e.preventDefault(); }
       else if (e.key === 'Enter') { pick(hi); e.preventDefault(); }
       else if (e.key === 'Escape') { closeMenu(); e.preventDefault(); }
       e.stopPropagation();
@@ -294,9 +319,9 @@ const Graph = (() => {
     draw();
     const v = $('.gw-view', el);
     const W = v.clientWidth, H = v.clientHeight;
-    menuEl.style.left = Math.max(8, Math.min(at.x, W - 330)) + 'px';
-    menuEl.style.top = Math.max(8, Math.min(at.y, H - 430)) + 'px';
-    setTimeout(() => input.focus(), 10);
+    menuEl.style.left = Math.max(8, Math.min(at.x, W - 470)) + 'px';
+    menuEl.style.top = Math.max(8, Math.min(at.y, H - 440)) + 'px';
+    input.focus({ preventScroll: true });
   }
   function closeMenu() { menuEl?.remove(); menuEl = null; }
   function nodeMenu(n, e) {
@@ -341,7 +366,7 @@ const Graph = (() => {
       v.setPointerCapture(e.pointerId);
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: { ...view } }; drag = null; clearTimeout(press); return; }
       if (e.button === 2) return;
-      const pinEl = e.target.closest('.pin.out'), nodeEl = e.target.closest('.gn');
+      const pinEl = e.target.closest('.sk.out'), nodeEl = e.target.closest('.gn');
       if (e.target.closest('[data-col]')) { const n = byKey.get(nodeEl.dataset.k); if (n) toggleCol(n); return; }
       if (pinEl && nodeEl) { drag = { type: 'wire', n: byKey.get(nodeEl.dataset.k), pin: pinEl.dataset.pin, p0: p }; return; }
       if (nodeEl) {
@@ -429,6 +454,8 @@ const Graph = (() => {
       else if (!e.target.closest('.gm')) openMenu(local(e), null);
     });
     el.addEventListener('click', e => {
+      const m = e.target.closest('[data-m]');
+      if (m) return headerMenu(m);
       const b = e.target.closest('[data-g]'); if (!b) return;
       const a = b.dataset.g, v2 = $('.gw-view', el);
       if (a === 'close') close();
@@ -439,13 +466,38 @@ const Graph = (() => {
       else if (a === 'snap') Settings.set('graph.snapToGrid', !G('graph.snapToGrid', true));
       else if (a === 'code') Settings.set('graph.showCode', !G('graph.showCode', true));
       else if (a === 'layout') { st.pos = {}; saveState(); render(); fit(); }
-      else if (a === 'agent') { el.classList.toggle(innerWidth <= 760 ? 'agent-open' : 'no-agent'); }
+      else if (a === 'agent') { el.classList.toggle(innerWidth <= 760 ? 'agent-open' : 'no-agent'); $('.gw-ag', el).classList.toggle('on', innerWidth <= 760 ? el.classList.contains('agent-open') : !el.classList.contains('no-agent')); }
       else if (a === 'undo') undoIt(true);
       else if (a === 'redo') undoIt(false);
       else if (a === 'help') help();
     });
   }
-  function markSel() { visible().forEach(n => n.el?.classList.toggle('sel', sel.has(n.key))); }
+  function headerMenu(btn) {
+    const selN = [...sel].map(k => byKey.get(k)).filter(Boolean), one = selN[selN.length - 1], v = $('.gw-view', el);
+    const center = () => ({ x: v.clientWidth / 2 - 160, y: 60 });
+    const items = {
+      view: [{ label: 'Frame All', key: 'Home', run: () => fit() }, { label: 'Frame Selected', key: 'F', disabled: !selN.length, run: () => fit(selN) }, '-',
+        { label: 'Zoom In', key: '+', run: () => zoomAt({ x: v.clientWidth / 2, y: v.clientHeight / 2 }, 1.2) }, { label: 'Zoom Out', key: '−', run: () => zoomAt({ x: v.clientWidth / 2, y: v.clientHeight / 2 }, 1 / 1.2) }, '-',
+        { label: 'Grid Snapping', key: 'G', check: !!G('graph.snapToGrid', true), run: () => Settings.set('graph.snapToGrid', !G('graph.snapToGrid', true)) },
+        { label: 'Code Preview', check: !!G('graph.showCode', true), run: () => Settings.set('graph.showCode', !G('graph.showCode', true)) },
+        { label: 'Barn Agent Panel', check: !el.classList.contains('no-agent'), run: () => $('[data-g="agent"]', el).click() }, '-',
+        { label: 'Auto Layout', run: () => { st.pos = {}; saveState(); render(); fit(); } }, { label: 'Keyboard Shortcuts', run: help }],
+      select: [{ label: 'All', key: 'Ctrl+A', run: () => { visible().forEach(n => sel.add(n.key)); markSel(); } }, { label: 'None', key: 'Esc', run: () => { sel.clear(); markSel(); } },
+        { label: 'Invert', run: () => { const all = visible(); const next = new Set(all.filter(n => !sel.has(n.key)).map(n => n.key)); sel = next; markSel(); } },
+        { label: 'Same Kind', disabled: !one, run: () => { visible().forEach(n => { if (n.kind === one.kind) sel.add(n.key); }); markSel(); } },
+        { label: 'Blocks Inside', disabled: !one || !one.body, run: () => { const go = l => l.forEach(n => { sel.add(n.key); if (n.body && !collapsed(n)) go(n.body); }); go(one.body || []); markSel(); } }],
+      add: [{ label: 'Search Blocks…', key: 'Shift+A', run: () => openMenu(center(), null) },
+        ...(one ? [{ label: `After ${one.title}…`, run: () => openMenu(center(), { after: one }) }] : []),
+        ...(one && one.body ? [{ label: `Inside ${one.title}…`, run: () => openMenu(center(), { into: one, at: 'end' }) }] : [])],
+      node: [{ label: 'Edit…', key: 'Enter', disabled: selN.length !== 1, run: () => edit(one) }, { label: 'Edit Whole Block…', disabled: !one || !one.body, run: () => edit(one, true) },
+        { label: 'Duplicate', key: 'Ctrl+D', disabled: !one, run: () => duplicate(selN) }, { label: 'Copy Code', key: 'Ctrl+C', disabled: !one, run: () => copy(selN) }, { label: 'Paste', key: 'Ctrl+V', run: paste }, '-',
+        { label: one && collapsed(one) ? 'Expand' : 'Collapse', disabled: !one || !one.body, run: () => toggleCol(one) },
+        { label: 'Collapse All', run: () => { flat.forEach(n => { if (n.body) st.col[n.key] = 1; }); render(); saveState(); } }, { label: 'Expand All', run: () => { st.col = {}; render(); saveState(); } }, '-',
+        { label: 'Show in Code', disabled: !one, run: () => showInCode(one) }, { label: selN.length > 1 ? `Delete ${selN.length} Blocks` : 'Delete', key: 'Del', disabled: !one, run: () => remove(selN) }]
+    }[btn.dataset.m];
+    IDE.menu(btn, items);
+  }
+  function markSel() { visible().forEach(n => n.el?.classList.toggle('sel', sel.has(n.key))); if (el) wires(); }
   function onKey(e) {
     if (!el) return;
     if (e.target.closest && e.target.closest('input, textarea, select, .dialog, #agentArea, [contenteditable]')) return;
@@ -488,22 +540,18 @@ const Graph = (() => {
     el = document.createElement('div');
     el.className = 'gw';
     el.innerHTML = `<div class="gw-bar">
-        <i class="codicon codicon-circuit-board"></i><b>Graph</b><span class="gw-file">${esc(p)}</span><span class="gw-lang">${esc(lang)}</span><span class="gw-count"></span><span class="grow"></span>
-        <button data-g="add" title="Add block (Shift+A)"><i class="codicon codicon-add"></i><span>Add</span></button>
-        <button data-g="undo" title="Undo (Ctrl+Z)"><i class="codicon codicon-discard"></i></button><button data-g="redo" title="Redo (Ctrl+Y)"><i class="codicon codicon-redo"></i></button>
-        <span class="gw-sep"></span>
-        <button data-g="out" title="Zoom out"><i class="codicon codicon-zoom-out"></i></button><span class="gw-zoom">100%</span><button data-g="in" title="Zoom in"><i class="codicon codicon-zoom-in"></i></button>
-        <button data-g="fit" title="Frame everything (Home)"><i class="codicon codicon-screen-full"></i></button>
-        <span class="gw-sep"></span>
-        <button data-g="snap" class="gw-snap" title="Grid snapping (G)"><i class="codicon codicon-layout"></i><span>Snap</span></button>
-        <button data-g="code" class="gw-code" title="Show code inside blocks"><i class="codicon codicon-code"></i></button>
-        <button data-g="layout" title="Auto layout (forget moved positions)"><i class="codicon codicon-wand"></i></button>
-        <button data-g="help" title="Shortcuts"><i class="codicon codicon-keyboard"></i></button>
-        <button data-g="agent" title="Show or hide Barn Agent"><i class="codicon codicon-sparkle"></i></button>
-        <button data-g="close" title="Close graph (Esc)"><i class="codicon codicon-close"></i></button></div>
+        <div class="gw-crumb"><i class="codicon codicon-circuit-board"></i><span>Graph</span><i class="codicon codicon-chevron-right"></i><b class="gw-file">${esc(p)}</b><span class="gw-lang">${esc(lang)}</span></div>
+        <div class="gw-menus"><button data-m="view">View</button><button data-m="select">Select</button><button data-m="add">Add</button><button data-m="node">Node</button></div>
+        <span class="grow"></span>
+        <div class="gw-pill"><button data-g="undo" title="Undo (Ctrl+Z)"><i class="codicon codicon-discard"></i></button><button data-g="redo" title="Redo (Ctrl+Y)"><i class="codicon codicon-redo"></i></button></div>
+        <div class="gw-pill"><button data-g="out" title="Zoom out (−)"><i class="codicon codicon-zoom-out"></i></button><span class="gw-zoom">100%</span><button data-g="in" title="Zoom in (+)"><i class="codicon codicon-zoom-in"></i></button><button data-g="fit" title="Frame all (Home)"><i class="codicon codicon-screen-full"></i></button></div>
+        <button data-g="snap" class="gw-tog gw-snap" title="Grid snapping (G)"><i class="codicon codicon-layout"></i><span>Snap</span></button>
+        <button data-g="code" class="gw-tog gw-code" title="Code preview inside blocks"><i class="codicon codicon-code"></i><span>Code</span></button>
+        <button data-g="agent" class="gw-tog on gw-ag" title="Show or hide Barn Agent"><i class="codicon codicon-sparkle"></i><span>Agent</span></button>
+        <button data-g="close" class="gw-x" title="Close graph (Esc)"><i class="codicon codicon-close"></i></button></div>
       <div class="gw-main"><div class="gw-view" tabindex="-1"><div class="gw-world"><svg class="gw-wires" width="1" height="1"></svg></div><div class="gw-box"></div>
-        <div class="gw-empty" hidden><p>This file is empty.</p><p class="muted">Press <kbd>Shift+A</kbd> or tap <b>Add</b> to add your first block.</p></div>
-        <div class="gw-hint"><kbd>Shift+A</kbd> add · drag a white pin to connect · double-tap to edit · <kbd>Del</kbd> delete</div></div>
+        <div class="gw-empty" hidden><i class="codicon codicon-circuit-board"></i><p>This file is empty</p><p class="muted">Press <kbd>Shift</kbd> <kbd>A</kbd> or use <b>Add</b> to place your first block.</p></div>
+        <div class="gw-foot"><span class="gw-count"></span><span class="gw-hint"><kbd>Shift</kbd><kbd>A</kbd> Add <kbd>G</kbd> Snap <kbd>F</kbd> Frame <kbd>Del</kbd> Delete · drag a socket to connect · double-tap to edit</span></div></div>
         <div class="gw-agent"></div></div>`;
     document.body.appendChild(el);
     // Barn Agent moves into the right side of the graph window
