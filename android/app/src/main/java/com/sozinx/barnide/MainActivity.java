@@ -28,6 +28,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Barn IDE's own Android features: Save dialogs and folder import (see BarnFilesPlugin)
         registerPlugin(BarnFilesPlugin.class);
+        // one update file in Downloads instead of a new copy every update (see ApkUpdatePlugin)
+        registerPlugin(ApkUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

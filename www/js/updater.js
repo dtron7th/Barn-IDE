@@ -56,6 +56,48 @@ const Updater = (() => {
     else if (b) { b.remove(); g.title = 'Settings (Ctrl+,)'; }
   }
 
+  /* ---------- one update file ----------
+     The APK is downloaded by the app itself (ApkUpdate plugin) into Downloads as ONE file, BarnIDE-update.apk.
+     Each update deletes the last one first, so there are no more "(1)", "(2)", "(3)" copies. */
+  const ApkUpdate = native && Cap.registerPlugin ? Cap.registerPlugin('ApkUpdate') : null;
+  const UPDATE_FILE = 'BarnIDE-update.apk';
+  function fromBrowser(o, later) {          // older way, only if the app's own download can't start
+    say('Downloading Barn IDE ' + o.version + ' from GitHub. When it finishes, tap the download to install it — your projects stay.');
+    later.disabled = false; later.textContent = 'Close';
+    location.href = o.url;
+  }
+  async function oneFile(o, now, later) {
+    if (o.ready) {                          // already downloaded: open Downloads, where the one file sits
+      try { await ApkUpdate.openDownloads(); } catch {}
+      say(`Tap ${UPDATE_FILE} in Downloads to install Barn IDE ${o.version} — your projects stay.`);
+      now.disabled = false; later.disabled = false; later.textContent = 'Close';
+      return;
+    }
+    try { await window.IDE?.cmd?.('file.saveAll'); } catch {}
+    if (!ApkUpdate) return fromBrowser(o, later);
+    try { await ApkUpdate.download({ url: o.url, fileName: UPDATE_FILE, title: 'Barn IDE ' + o.version }); }
+    catch { return fromBrowser(o, later); }
+    say(`Downloading Barn IDE ${o.version}…`); progress(0);
+    later.disabled = false; later.textContent = 'Hide';
+    later.onclick = () => { box?.remove(); box = null; badge(false); };
+    const t = setInterval(async () => {
+      let s;
+      try { s = await ApkUpdate.status(); } catch { clearInterval(t); return; }
+      if (s.total > 0) progress(100 * s.bytes / s.total);
+      if (s.state === 'done') {
+        clearInterval(t); progress(100); o.ready = true;
+        if (!box) { window_(o); ({ now, later } = { now: box.querySelector('.upd-now'), later: box.querySelector('.upd-later') }); }
+        say(`Barn IDE ${o.version} is downloaded as ${UPDATE_FILE} (it replaces the last update file). Tap Install, then tap that file — your projects stay.`);
+        now.textContent = 'Install'; now.disabled = false; later.disabled = false; later.textContent = 'Close';
+      } else if (s.state === 'failed' || s.state === 'none') {
+        clearInterval(t);
+        if (!box) return;
+        say('The download did not finish. Check the internet connection and try again.');
+        now.textContent = 'Try again'; now.disabled = false; later.disabled = false;
+      }
+    }, 700);
+  }
+
   async function install(now, later) {
     const o = offer;
     if (!o) return;
@@ -77,9 +119,7 @@ const Updater = (() => {
           await Play.startFlexibleUpdate();
         } else { await Play.openAppStore(); box?.remove(); box = null; }
       } else if (o.source === 'github') {
-        say('Downloading Barn IDE ' + o.version + ' from GitHub. When it finishes, tap the download to install it — your projects stay.');
-        later.disabled = false; later.textContent = 'Close';
-        location.href = o.url;            // the app hands GitHub links to the browser, which downloads the APK
+        await oneFile(o, now, later);
       } else if (o.source === 'web') {
         say('Restarting Barn IDE…');
         await window.IDE?.cmd?.('file.saveAll');
