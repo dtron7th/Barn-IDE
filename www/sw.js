@@ -1,5 +1,5 @@
 /* Barn IDE service worker: offline app shell + live preview server. */
-const VERSION = 'barn-v7';
+const VERSION = 'barn-v8';
 const SHELL = ['./', './index.html', './css/barn.css', './js/store.js', './js/config.js', './js/account.js', './js/usage.js', './js/graph-parse.js', './js/graph-lib.js', './js/graph.js', './js/settings.js', './js/settings-ui.js', './js/github.js', './js/preview.js', './js/terminal.js',
   './js/agent.js', './js/android.js', './js/updater.js', './js/app.js', './manifest.webmanifest', './icons/barn.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//;

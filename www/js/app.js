@@ -2,6 +2,10 @@
    preview, panel, menus, command palette, settings and touch layout. */
 const IDE = {};
 (() => {
+  /* mouse wheel button anywhere: no browser autoscroll, middle-click paste or "open in new window".
+     Middle-click on a tab still closes it and the graph still pans (they use pointer / auxclick events). */
+  document.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }, true);
+  document.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); }, true);
   /* ================= state ================= */
   let P = null;                 // open project record
   const F = new Map();          // path -> file record

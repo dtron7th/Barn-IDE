@@ -363,9 +363,11 @@ const Graph = (() => {
       if (document.activeElement && document.activeElement !== v && !e.target.closest('input, textarea')) v.focus({ preventScroll: true });
       const p = local(e); lastPtr = p;
       pts.set(e.pointerId, p);
-      v.setPointerCapture(e.pointerId);
+      try { v.setPointerCapture(e.pointerId); } catch {}
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: { ...view } }; drag = null; clearTimeout(press); return; }
       if (e.button === 2) return;
+      /* wheel button: always pans the graph (even over a block), like Blender; never selects or opens a menu */
+      if (e.button === 1) { e.preventDefault(); clearTimeout(press); drag = { type: 'pan', p0: p, v: { ...view }, moved: true }; return; }
       const pinEl = e.target.closest('.sk.out'), nodeEl = e.target.closest('.gn');
       if (e.target.closest('[data-col]')) { const n = byKey.get(nodeEl.dataset.k); if (n) toggleCol(n); return; }
       if (pinEl && nodeEl) { drag = { type: 'wire', n: byKey.get(nodeEl.dataset.k), pin: pinEl.dataset.pin, p0: p }; return; }
