@@ -556,6 +556,20 @@ btn.addEventListener('click', () => {
     'High Contrast Light': { mon: 'hc-light', css: 'hcl', bar: '#ffffff' }
   };
   const theme = () => THEMES[G('workbench.colorTheme')] || THEMES['Barn Dark'];
+  /* color themes from extensions (extensions.js) */
+  const BUILTIN_THEMES = Object.keys(THEMES);
+  function registerTheme(label, def) {
+    THEMES[label] = def;
+    if (mon && def.def) try { mon.editor.defineTheme(def.mon, def.def); } catch (e) { console.warn(e); }
+    const s = Settings.by['workbench.colorTheme'];
+    if (s && !s.enum.includes(label)) s.enum.push(label);
+    if (G('workbench.colorTheme') === label) applySettings(['workbench.colorTheme']);
+  }
+  function unregisterThemes(ext) {
+    const s = Settings.by['workbench.colorTheme'];
+    for (const [k, v] of Object.entries(THEMES)) if (v.ext === ext && !BUILTIN_THEMES.includes(k)) { delete THEMES[k]; if (s) s.enum = s.enum.filter(x => x !== k); }
+  }
+  let themeVars = [];
   function defineThemes() {
     mon.editor.defineTheme('barn-dark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#1f1f1f', 'editorGutter.background': '#1f1f1f', 'editor.lineHighlightBackground': '#ffffff0a', 'editor.lineHighlightBorder': '#00000000', 'editorStickyScroll.background': '#1f1f1f', 'minimap.background': '#1f1f1f' } });
     mon.editor.defineTheme('barn-light', { base: 'vs', inherit: true, rules: [], colors: { 'editor.background': '#ffffff', 'editorStickyScroll.background': '#ffffff' } });
@@ -1377,6 +1391,9 @@ btn.addEventListener('click', () => {
     const b = document.body, th = theme(), root = document.documentElement.style;
     b.classList.toggle('touch', isTouch());
     b.dataset.theme = th.css;
+    themeVars.forEach(k => b.style.removeProperty(k));
+    themeVars = th.vars ? Object.keys(th.vars) : [];
+    for (const k of themeVars) b.style.setProperty(k, th.vars[k]);
     b.classList.toggle('light', th.css === 'light' || th.css === 'hcl');
     $('meta[name=theme-color]').content = th.bar;
     b.classList.toggle('side-right', G('workbench.sideBar.location') === 'right');
@@ -1467,6 +1484,7 @@ btn.addEventListener('click', () => {
     if (v === 'search') setTimeout(() => $('#searchQ').focus(), 20);
     if (v === 'run') renderRun();
     if (v === 'scm') renderScm();
+    if (v === 'extensions') Extensions.mount($('#extView'));
   }
   function showAgent(force) {
     const a = $('#agentArea');
@@ -1623,6 +1641,7 @@ btn.addEventListener('click', () => {
     'agent.credits': { label: 'Agent: Buy Credits…', run: () => Credits.open() },
     'agent.usage': { label: 'Agent: Show Usage', run: () => Usage.open() },
     'view.graph': { label: 'View: Open Code Graph', run: () => Graph.open() },
+    'view.extensions': { label: 'View: Show Extensions', key: 'Ctrl+Shift+X', run: () => toggleSidebar(true, 'extensions') },
     'panel.toggle': { label: 'View: Toggle Panel', key: 'Ctrl+J', run: () => togglePanel() },
     'panel.max': { label: 'View: Maximize Panel', run: () => $('#panel').classList.toggle('max') },
     'panel.problems': { label: 'View: Show Problems', run: () => showPanel('problems', true) },
@@ -1692,7 +1711,7 @@ btn.addEventListener('click', () => {
     File: ['file.newFile', 'file.newFolder', 'project.new', '-', 'project.menu', 'project.importFolder', 'file.import', 'project.importZip', 'git.clone', '-', 'file.save', 'file.saveAll', ['file.autoSave', () => opt.autoSave], '-', 'file.download', 'project.export', '-', 'file.revert', 'file.close', 'file.closeAll', '-', 'settings', 'settings.json', 'view.colorTheme'],
     Edit: ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', '-', 'edit.find', 'edit.replace', '-', 'edit.findInFiles', '-', 'edit.comment', 'edit.format'],
     Selection: ['sel.all', 'sel.expand', 'sel.shrink', '-', 'sel.copyUp', 'sel.copyDown', 'sel.moveUp', 'sel.moveDown', '-', 'sel.cursorAbove', 'sel.cursorBelow', 'sel.nextOcc', 'sel.allOcc'],
-    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', 'view.graph', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],
+    View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', 'view.extensions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', 'view.graph', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],
     Go: ['view.quickOpen', 'go.line', 'go.symbol', 'go.def', '-', 'go.next', 'go.prev'],
     Run: ['preview.open', 'preview.reload', 'preview.popout', '-', 'run.file', 'run.selection'],
     Terminal: ['terminal.new', 'terminal.clear', '-', 'run.task', 'git.commit', 'git.pull'],
@@ -1742,6 +1761,7 @@ btn.addEventListener('click', () => {
     else if (c && sh && k === 'e') id = 'view.explorer';
     else if (c && sh && k === 'f') id = 'edit.findInFiles';
     else if (c && sh && k === 'g') id = 'view.scm';
+    else if (c && sh && k === 'x') id = 'view.extensions';
     else if (c && sh && k === 'a') id = 'agent.toggle';
     else if (c && sh && k === 'o') id = 'go.symbol';
     else if (c && e.key === ',') id = 'settings';
@@ -1887,7 +1907,7 @@ btn.addEventListener('click', () => {
   Object.assign(IDE, {
     files: F, project: null, paths, isDir, listDir, openFile, createFile, setText, mkdir, deletePath, renamePath,
     openPreview, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
-    consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd, langOf,
+    consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd, langOf, registerTheme, unregisterThemes, applyTheme: () => applySettings(['workbench.colorTheme']),
     getText: p => { const r = F.get(p); return r ? (r.model && !r.model.isDisposed() ? r.model.getValue() : r.text || '') : ''; }
   });
 
@@ -1913,6 +1933,7 @@ btn.addEventListener('click', () => {
     Agent.init();
     Updater.init();
     Usage.init();
+    Extensions.init();
   }
   boot().catch(e => { console.error(e); toast('Barn IDE failed to start: ' + e.message, 'err', 10000); });
 })();

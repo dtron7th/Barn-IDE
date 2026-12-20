@@ -41,6 +41,7 @@
       <button data-view="scm" title="Source Control (Ctrl+Shift+G)"><i class="codicon codicon-source-control"></i><b class="badge" id="scmBadge" hidden>0</b></button>
       <button data-view="run" title="Run and Preview"><i class="codicon codicon-run-all"></i></button>
       <button data-view="agent" title="Agent sessions"><i class="codicon codicon-sparkle"></i></button>
+      <button data-view="extensions" title="Extensions (Ctrl+Shift+X)"><i class="codicon codicon-extensions"></i></button>
       <span class="grow"></span>
       <button data-action="settings" title="Settings (Ctrl+,)"><i class="codicon codicon-settings-gear"></i></button>
     </nav>
@@ -92,6 +93,11 @@
       <section class="view" data-view="run" hidden>
         <div class="view-head"><span>Run and Preview</span></div>
         <div class="pad" id="runView"></div>
+      </section>
+
+      <section class="view" data-view="extensions" hidden>
+        <div class="view-head"><span>Extensions</span><span class="acts"><a class="ext-src" href="https://open-vsx.org" target="_blank" rel="noopener" title="Extensions come from Open VSX">Open VSX</a></span></div>
+        <div id="extView" class="ext-view"></div>
       </section>
 
       <section class="view" data-view="agent" hidden>
@@ -193,6 +199,7 @@
 <script src="js/graph-parse.js"></script>
 <script src="js/graph-lib.js"></script>
 <script src="js/graph.js"></script>
+<script src="js/extensions.js"></script>
 <script src="js/agent.js"></script>
 <script src="js/android.js"></script>
 <script src="js/updater.js"></script>
