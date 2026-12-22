@@ -1,6 +1,11 @@
 package com.sozinx.barnide;
 
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.InputDevice;
@@ -30,8 +35,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BarnFilesPlugin.class);
         // one update file in Downloads instead of a new copy every update (see ApkUpdatePlugin)
         registerPlugin(ApkUpdatePlugin.class);
+        // the start window over the home screen (see StartWindowPlugin)
+        registerPlugin(StartWindowPlugin.class);
         super.onCreate(savedInstanceState);
+        // Capacitor switched to its own theme above, and repaints the window with that theme's background a moment later
+        setTheme(R.style.AppTheme_StartWindow);
         EdgeToEdge.enable(this);
+        paint(Color.TRANSPARENT);
+        // if the page never shows its start window, don't leave an invisible app over the home screen
+        giveUp.postDelayed(this::startWindowDone, 15000);
 
         WebView wv = bridge.getWebView();
         // Android's system font size would otherwise blow up every bit of text in the app
@@ -63,6 +75,32 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable ignored) {
             // without it the preview falls back to its blob mode
         }
+    }
+
+    // ================= start window (see StartWindowPlugin) =================
+    private final Handler giveUp = new Handler(Looper.getMainLooper());
+    private boolean floating = true;
+
+    private void paint(int color) {
+        getWindow().setBackgroundDrawable(new ColorDrawable(color));
+        if (bridge != null && bridge.getWebView() != null) bridge.getWebView().setBackgroundColor(color);
+    }
+
+    void startWindowReady() { giveUp.removeCallbacksAndMessages(null); }
+
+    void startWindowDone() { // the editor opens: a normal, solid app from here on
+        giveUp.removeCallbacksAndMessages(null);
+        if (!floating || isFinishing()) return;
+        floating = false;
+        setTheme(R.style.AppTheme_NoActionBar);
+        paint(Color.parseColor("#181818"));
+        if (Build.VERSION.SDK_INT >= 30) setTranslucent(false); // the home screen behind can rest now
+    }
+
+    @Override
+    public void onDestroy() {
+        giveUp.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override

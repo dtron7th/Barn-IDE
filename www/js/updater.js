@@ -28,8 +28,21 @@ const Updater = (() => {
   }
 
   /* ---------- the update window ---------- */
+  let splash = null, failed = '';      // splash: the start window (splash.js) while it is open
+  const closeBox = () => { if (box !== splash) box?.remove(); if (!splash) box = null; };
+  /* the start window shows the update itself: text and notes over the picture, button in the bar */
+  function onSplash(o) {
+    const $s = q => splash.querySelector(q), notes = o.notes && setting('update.showReleaseNotes', true);
+    box = splash;
+    $s('.upd-title').textContent = o.title || 'Update available'; $s('.upd-text').textContent = o.text; $s('.spl-card').hidden = false;
+    $s('.upd-notes').hidden = !notes; if (notes) $s('.upd-notes div').textContent = o.notes;
+    $s('.upd-bar').hidden = true; $s('.upd-bar').classList.remove('busy');
+    const now = $s('.upd-now'); now.textContent = o.action || 'Update'; now.disabled = false;
+    now.onclick = () => install(now, $s('.upd-later'));
+  }
   function window_(o) {
     offer = o;
+    if (splash) return onSplash(o);
     box?.remove();
     box = document.createElement('div');
     box.className = 'upd-wrap';
@@ -42,7 +55,7 @@ const Updater = (() => {
     </div>`;
     document.body.appendChild(box);
     const now = box.querySelector('.upd-now'), later = box.querySelector('.upd-later');
-    later.onclick = () => { box.remove(); box = null; badge(true); };
+    later.onclick = () => { closeBox(); badge(true); };
     now.onclick = () => install(now, later);
     badge(false);
   }
@@ -84,7 +97,7 @@ const Updater = (() => {
     }
     say(`Downloading Barn IDE ${o.version}…`); progress(0);
     later.disabled = false; later.textContent = 'Hide';
-    later.onclick = () => { box?.remove(); box = null; badge(false); };
+    later.onclick = () => { closeBox(); badge(false); };
     const t = setInterval(async () => {
       let s;
       try { s = await ApkUpdate.status(); } catch { clearInterval(t); return; }
@@ -110,7 +123,7 @@ const Updater = (() => {
     try {
       if (o.source === 'play') {
         if (o.info.immediateUpdateAllowed) {
-          box.remove(); box = null;      // Google Play shows its own install screen, then restarts Barn IDE
+          closeBox();                    // Google Play shows its own install screen, then restarts Barn IDE
           await window.IDE?.cmd?.('file.saveAll');
           const r = await Play.performImmediateUpdate();
           if (r && r.code !== 0) window_(o);
@@ -122,7 +135,7 @@ const Updater = (() => {
             if (st.installStatus === 5 || st.installStatus === 6) { say('The update did not finish. Try again later.'); later.disabled = false; }
           });
           await Play.startFlexibleUpdate();
-        } else { await Play.openAppStore(); box?.remove(); box = null; }
+        } else { await Play.openAppStore(); closeBox(); if (splash) now.disabled = false; }
       } else if (o.source === 'github') {
         await oneFile(o, now, later);
       } else if (o.source === 'web') {
@@ -152,6 +165,7 @@ const Updater = (() => {
   }
 
   async function check(byHand = false) {
+    failed = '';
     if (byHand) toast('Checking for updates…');
     await info();
     try {
@@ -175,6 +189,7 @@ const Updater = (() => {
       if (reg) { await reg.update(); if (byHand && !webReload) toast(`Barn IDE is up to date (${current.version}).`, 'ok'); }
       else if (byHand) toast('Updates come with the website — reload the page to get the newest version.');
     } catch (e) {
+      failed = e.message || 'error';
       if (byHand) toast('Could not check for updates: ' + e.message, 'err');
     }
     return false;
@@ -191,10 +206,35 @@ const Updater = (() => {
       });
     }
     info();
-    const mode = setting('update.mode', 'start');
-    if (mode === 'start') setTimeout(() => check(false), 3000);   // every start, like the Snippet Tool
+    if (!splash && !started && setting('update.mode', 'start') === 'start') setTimeout(() => check(false), 3000);
   }
 
+  /* ---------- the start window ---------- */
+  let started = false;
+  function idle(title, button, busy) {        // nothing to install: say so, and let the button look again
+    const $s = q => splash.querySelector(q), now = $s('.upd-now'), bar = $s('.upd-bar');
+    $s('.upd-title').textContent = title; $s('.spl-card').hidden = true;
+    bar.hidden = !busy; bar.classList.toggle('busy', !!busy); bar.firstElementChild.style.width = '';
+    now.textContent = button; now.disabled = !!busy || !(native || legacy); now.onclick = look;
+  }
+  async function look() {
+    idle('Checking for updates…', 'Update', true);
+    /* a slow connection must not hold the app up */
+    const r = await Promise.race([check(false), new Promise(f => setTimeout(f, 8000, 'slow'))]);
+    if (!splash || offer) return;
+    if (r === 'slow' || failed) idle('Could not check', 'Check again'); else idle('Up to date', native || legacy ? 'Check again' : 'Update');
+  }
+  async function start(el) {
+    splash = el; started = true;
+    await info();
+    const v = el.querySelector('.spl-ver'); if (v) v.textContent = versionText();
+    if (!splash || offer) return;
+    if (setting('update.mode', 'start') === 'start') return look();
+    idle('', 'Check for updates');
+  }
+  /* the start window closes: an update nobody took waits behind the badge on Settings */
+  function leave() { splash = box = null; if (offer) badge(true); }
+
   const versionText = () => current.version + (current.build ? ` (build ${current.build})` : '') + (native ? ' · Android app' : legacy ? ' · Android app' : ' · web');
-  return { init, check, info, versionText, get pending() { return offer; }, show: () => offer && window_(offer), native, legacy, REPO };
+  return { init, start, leave, check, info, versionText, get pending() { return offer; }, show: () => offer && window_(offer), native, legacy, REPO };
 })();

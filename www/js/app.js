@@ -1,6 +1,8 @@
 /* Barn IDE — workbench: projects, explorer, tabs, editor, search, source control,
    preview, panel, menus, command palette, settings and touch layout. */
-const IDE = {};
+const IDE = window.IDE = {};
+/* small event bus: extensions listen for file and project changes */
+IDE.subs = {}; IDE.on = (n, f) => (IDE.subs[n] ||= []).push(f); IDE.emit = (n, ...a) => (IDE.subs[n] || []).forEach(f => { try { f(...a); } catch (e) { console.error(e); } });
 (() => {
   /* mouse wheel button anywhere: no browser autoscroll, middle-click paste or "open in new window".
      Middle-click on a tab still closes it and the graph still pans (they use pointer / auxclick events). */
@@ -156,6 +158,7 @@ const IDE = {};
     if (P.active && F.has(P.active)) openFile(P.active); else if (tabs.length) activate(tabs[0].id); else showStartEditor();
     Agent.renderAll();
     runSearch();
+    IDE.emit('project');
   }
 
   const SAMPLE = {
@@ -271,10 +274,12 @@ btn.addEventListener('click', () => {
     return { add: B.length - common, del: A.length - common };
   }
 
+  const emitFile = (op, r) => { if (IDE.subs.file && !r.stub) IDE.emit('file', op, r.path, r.binary ? b64ToBytes(r.b64 || '') : r.text || ''); };
   function persist(r) {
     if (r.text != null && !r.binary) r.size = r.text.length;
     Store.queue(r);
     dropDraft(r.path);
+    emitFile('save', r);
     if (previewOpen() && G('livePreview.autoRefresh')) reloadPreviewSoon();
   }
   let changeTimer;
@@ -337,6 +342,7 @@ btn.addEventListener('click', () => {
     let d = dirName(path); while (d) { expanded.add(d); d = dirName(d); }
     saveExpanded();
     Store.put('files', strip(r));
+    emitFile('create', r);
     renderTree(); changed(path);
     if (open) openFile(path);
     return r;
@@ -368,6 +374,7 @@ btn.addEventListener('click', () => {
       closeTabsFor(p);
       r.model?.dispose();
       F.delete(p);
+      IDE.emit('file', 'delete', p);
       await Store.del('files', [P.id, p]);
     }
     if (isFolder) P.folders = P.folders.filter(f => f !== path && !f.startsWith(path + '/'));
@@ -390,6 +397,7 @@ btn.addEventListener('click', () => {
       closeTabsFor(a); r.model?.dispose(); F.delete(a);
       await Store.del('files', [P.id, a]);
       F.set(b, n); await Store.put('files', n);
+      IDE.emit('file', 'delete', a); emitFile('create', n);
       if (wasOpen) addTab('file', b, false);
     }
     if (isFolder) P.folders = P.folders.map(f => f === from || f.startsWith(from + '/') ? to + f.slice(from.length) : f);
@@ -422,6 +430,7 @@ btn.addEventListener('click', () => {
     lua: ['lua', '#000080'], kt: ['kt', '#a97bff'], swift: ['sw', '#f05138'], shader: ['sh', '#5c8ac7'], glsl: ['gl', '#5686a5'], gd: ['gd', '#478cbf']
   };
   function fileIcon(p) {
+    const themed = ExtRuntime.fileIcon(p); if (themed) return themed;
     const e = extOf(p);
     if (IMAGE_EXT.has(e) && e !== 'svg') return `<i class="codicon codicon-file-media ficon" style="color:#a074c4"></i>`;
     if (BINARY_EXT.has(e)) return `<i class="codicon codicon-file-binary ficon" style="color:#9d9d9d"></i>`;
@@ -447,7 +456,7 @@ btn.addEventListener('click', () => {
         const pad = 8 + depth * ind;
         if (it.dir) {
           const open = expanded.has(p);
-          rows.push(`<div class="row${selPath === p ? ' sel' : ''}" data-p="${esc(p)}" data-dir="1" style="padding-left:${pad}px;--d:${depth}"><span class="tw"><i class="codicon codicon-chevron-${open ? 'down' : 'right'}"></i></span><span class="nm ${colors && dirSt.has(p) ? 'st-M' : ''}">${esc(it.name)}</span>${badges && dirSt.has(p) ? '<span class="st st-M" style="font-size:16px">•</span>' : ''}</div>`);
+          rows.push(`<div class="row${selPath === p ? ' sel' : ''}" data-p="${esc(p)}" data-dir="1" style="padding-left:${pad}px;--d:${depth}"><span class="tw"><i class="codicon codicon-chevron-${open ? 'down' : 'right'}"></i></span>${ExtRuntime.folderIcon(it.name, open)}<span class="nm ${colors && dirSt.has(p) ? 'st-M' : ''}">${esc(it.name)}</span>${badges && dirSt.has(p) ? '<span class="st st-M" style="font-size:16px">•</span>' : ''}</div>`);
           if (open) walk(p, depth + 1);
         } else {
           const s = st.get(p) || '', r = F.get(p);
@@ -478,6 +487,8 @@ btn.addEventListener('click', () => {
         !isDirRow && { label: 'Download', run: () => downloadFile(p) },
         { label: 'Import Files Here…', run: () => importFiles(dir) });
     } else items.push({ label: 'Import Files…', run: () => importFiles('') });
+    const ext = p ? ExtRuntime.menuFor('explorer/context', { path: p, explorerResourceIsFolder: !!isDirRow }) : [];
+    if (ext.length) items.push('-', ...ext.map(m => ({ label: m.label, run: () => ExtRuntime.runCommand(m.command, { $uri: ExtRuntime.uriOf(p) }).catch(e => toast(e.message, 'err')) })));
     menu(null, items.filter(Boolean), at);
   }
   async function renameDialog(p) {
@@ -525,7 +536,9 @@ btn.addEventListener('click', () => {
     css: 'css', scss: 'scss', less: 'less', md: 'markdown', py: 'python', cs: 'csharp', java: 'java', c: 'c', h: 'cpp', cpp: 'cpp', hpp: 'cpp', cc: 'cpp',
     go: 'go', rs: 'rust', php: 'php', rb: 'ruby', sh: 'shell', bash: 'shell', yml: 'yaml', yaml: 'yaml', xml: 'xml', svg: 'xml', sql: 'sql', lua: 'lua',
     kt: 'kotlin', swift: 'swift', ps1: 'powershell', bat: 'bat', ini: 'ini', toml: 'ini', dart: 'dart', r: 'r', vue: 'html', webmanifest: 'json', gd: 'python' };
-  const langOf = p => baseName(p).toLowerCase() === 'dockerfile' ? 'dockerfile' : LANG[extOf(p)] || 'plaintext';
+  /* languages added by extensions: file names and extensions they claim */
+  const extLang = p => { const n = baseName(p).toLowerCase(); return mon?.languages.getLanguages().find(l => l.filenames?.some(f => f.toLowerCase() === n) || l.extensions?.some(e => n.endsWith(e.toLowerCase())))?.id; };
+  const langOf = p => baseName(p).toLowerCase() === 'dockerfile' ? 'dockerfile' : LANG[extOf(p)] || extLang(p) || 'plaintext';
 
   function loadMonaco() {
     return new Promise(resolve => {
@@ -667,12 +680,17 @@ btn.addEventListener('click', () => {
     if (prev && prev.id !== id && G('files.autoSave') === 'onFocusChange') saveUnsaved();
     activeTab = id;
     $('#welcome').hidden = true;
-    $('#monacoHost').hidden = t.kind !== 'file' && t.kind !== 'json';
+    const xt = t.kind === 'ext' ? extTabs.get(t.id) : null;
+    $('#monacoHost').hidden = t.kind !== 'file' && t.kind !== 'json' && !xt?.model;
+    $('#extHostArea').hidden = !xt?.frame;
+    $$('#extHostArea iframe').forEach(f => f.hidden = f !== xt?.frame);
     $('#diffHost').hidden = t.kind !== 'diff';
     $('#mediaHost').hidden = t.kind !== 'media';
     $('#settingsHost').hidden = t.kind !== 'settings';
     const r = F.get(t.path);
-    if (t.kind === 'settings') {
+    if (t.kind === 'ext') {
+      if (xt?.model && ed) { ed.setModel(xt.model); $('#sbLang').textContent = langName(xt.model.getLanguageId()); } else { ed?.setModel(null); $('#sbLang').textContent = 'Extension'; }
+    } else if (t.kind === 'settings') {
       if (!SettingsUI.mounted) SettingsUI.mount($('#settingsHost'), { openJson: openSettingsJson, testGitHub });
       else SettingsUI.render(true);
       $('#sbLang').textContent = 'Settings';
@@ -697,6 +715,11 @@ btn.addEventListener('click', () => {
     if (G('explorer.autoReveal')) $('#tree .row.sel')?.scrollIntoView({ block: 'nearest' });
     if (P) { P.tabs = tabs.filter(x => x.kind === 'file').map(x => x.path); P.active = t.kind === 'file' ? t.path : P.active; saveProjectSoon(); }
   }
+  /* tabs that belong to extensions: pages (webviews) and documents that aren't project files */
+  const extTabs = new Map();
+  function addExtTab(k, def) { const id = 'ext:' + k; if (def) extTabs.set(id, def); if (!extTabs.has(id)) return; addTab('ext', k); }
+  function titleExtTab(k, title) { const d = extTabs.get('ext:' + k); if (d) { d.title = title; renderTabs(); } }
+  function dropTab(id) { const j = tabs.findIndex(t => t.id === id); extTabs.delete(id); if (j < 0) return; tabs.splice(j, 1); if (activeTab === id) { const n = tabs[j] || tabs[j - 1]; n ? activate(n.id) : showStartEditor(); } else renderTabs(); }
   const langName = id => (mon?.languages.getLanguages().find(l => l.id === id)?.aliases?.[0]) || (id === 'plaintext' ? 'Plain Text' : id);
 
   function showMedia(r) {
@@ -723,18 +746,19 @@ btn.addEventListener('click', () => {
 
   function renderTabs() {
     $('#tabs').innerHTML = tabs.map(t => {
-      const special = t.kind === 'settings' || t.kind === 'json';
+      const xt = extTabs.get(t.id), special = t.kind === 'settings' || t.kind === 'json' || !!xt;
       const r = special ? null : F.get(t.path);
-      const label = t.kind === 'settings' ? 'Settings' : baseName(t.path) + (t.kind === 'diff' ? ' (Working Tree)' : '');
-      const icon = t.kind === 'settings' ? '<i class="codicon codicon-settings-gear ficon" style="color:var(--ink2)"></i>'
+      const label = xt ? xt.title : t.kind === 'settings' ? 'Settings' : baseName(t.path) + (t.kind === 'diff' ? ' (Working Tree)' : '');
+      const icon = xt ? `<i class="codicon codicon-${xt.icon} ficon" style="color:var(--ink2)"></i>` : t.kind === 'settings' ? '<i class="codicon codicon-settings-gear ficon" style="color:var(--ink2)"></i>'
         : t.kind === 'json' ? '<span class="ficon" style="color:#cbcb41">{ }</span>'
         : t.kind === 'diff' ? '<i class="codicon codicon-diff ficon" style="color:var(--yellow)"></i>' : fileIcon(t.path);
       const st = special ? '' : r ? (G('explorer.decorations.colors') ? statusOf(r) : '') : 'D';
-      return `<div class="tab${t.id === activeTab ? ' active' : ''}${r?.unsaved ? ' dirty' : ''}" data-id="${esc(t.id)}" title="${esc(t.kind === 'settings' ? 'Settings' : t.kind === 'json' ? 'User settings (settings.json)' : t.path)}">${icon}<span class="tl ${st ? 'st-' + st : ''}">${esc(label)}</span><span class="x" data-x="${esc(t.id)}"><i class="codicon codicon-close"></i></span></div>`;
+      return `<div class="tab${t.id === activeTab ? ' active' : ''}${r?.unsaved ? ' dirty' : ''}" data-id="${esc(t.id)}" title="${esc(xt ? xt.title : t.kind === 'settings' ? 'Settings' : t.kind === 'json' ? 'User settings (settings.json)' : t.path)}">${icon}<span class="tl ${st ? 'st-' + st : ''}">${esc(label)}</span><span class="x" data-x="${esc(t.id)}"><i class="codicon codicon-close"></i></span></div>`;
     }).join('');
     const a = $('#tabs .tab.active'); a?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function renderCrumbs(t) {
+    if (t.kind === 'ext') { $('#crumbs').innerHTML = `<span>${esc(extTabs.get(t.id)?.title || '')}</span>`; return; }
     if (t.kind === 'settings') { $('#crumbs').innerHTML = '<span><i class="codicon codicon-settings-gear"></i> Settings</span><i class="codicon codicon-chevron-right sep"></i><span>User</span>'; return; }
     if (t.kind === 'json') { $('#crumbs').innerHTML = '<span>User</span><i class="codicon codicon-chevron-right sep"></i><span><span class="ficon" style="color:#cbcb41">{ }</span> settings.json</span>'; return; }
     const parts = t.path.split('/');
@@ -744,6 +768,7 @@ btn.addEventListener('click', () => {
     const i = tabs.findIndex(t => t.id === id);
     if (i < 0) return;
     const t = tabs[i];
+    if (t.kind === 'ext') { const d = extTabs.get(id); dropTab(id); d?.close?.(); return; }
     const r = t.kind === 'file' ? F.get(t.path) : null;
     if (!force && r?.unsaved && !tabs.some(x => x !== t && x.kind === 'file' && x.path === t.path)) {
       const ans = await dialog({ title: `Do you want to save the changes you made to ${baseName(t.path)}?`, text: 'Your changes will be lost if you don\'t save them.',
@@ -812,7 +837,7 @@ btn.addEventListener('click', () => {
     const readme = paths().find(p => /^readme(\.md|\.txt)?$/i.test(p));
     if (mode === 'readme' && readme) return openFile(readme);
     if (mode === 'none') {
-      activeTab = null; renderTabs(); $('#crumbs').innerHTML = '';
+      activeTab = null; renderTabs(); $('#crumbs').innerHTML = ''; $('#extHostArea').hidden = true;
       $('#monacoHost').hidden = $('#diffHost').hidden = $('#mediaHost').hidden = $('#settingsHost').hidden = true;
       if (ed) ed.setModel(null);
       $('#welcome').hidden = false;
@@ -823,7 +848,7 @@ btn.addEventListener('click', () => {
   }
   async function showWelcome() {
     activeTab = null; renderTabs();
-    $('#crumbs').innerHTML = '';
+    $('#crumbs').innerHTML = ''; $('#extHostArea').hidden = true;
     $('#monacoHost').hidden = $('#diffHost').hidden = $('#mediaHost').hidden = $('#settingsHost').hidden = true;
     if (ed) ed.setModel(null);
     const w = $('#welcome'); w.hidden = false;
@@ -1118,7 +1143,7 @@ btn.addEventListener('click', () => {
       for (const p of res.removals) { closeTabsFor(p); F.get(p)?.model?.dispose(); F.delete(p); await Store.del('files', [P.id, p]); }
       P.gh.commit = res.head.commit; P.gh.tree = res.head.tree;
       await saveProject();
-      renderTree(); renderScm(); renderTabs();
+      renderTree(); renderScm(); renderTabs(); IDE.emit('project');
       const msg = `Pulled ${res.fetched.length} updated, ${res.removals.length} removed${res.conflicts.length ? `; kept your version of ${res.conflicts.length} file${res.conflicts.length > 1 ? 's' : ''} you also changed` : ''}`;
       toast(msg, res.conflicts.length ? '' : 'ok', 6000);
       Terminal.print(msg + (res.conflicts.length ? '\n  ' + res.conflicts.join('\n  ') : ''), res.conflicts.length ? 'w' : 'ok');
@@ -1473,6 +1498,7 @@ btn.addEventListener('click', () => {
     $('.resizer[data-resize=sidebar]').hidden = !open;
     $('#btnToggleSide').classList.toggle('on', open);
     SS('sideOpen', open ? '1' : '0');
+    if (open) setTimeout(() => IDE.emit('view'), 0);
     if (open && view) showView(view);
     if (!open) $$('#activitybar [data-view]').forEach(b => b.classList.remove('active'));
     else $(`#activitybar [data-view="${S('view') || 'explorer'}"]`)?.classList.add('active');
@@ -1485,6 +1511,7 @@ btn.addEventListener('click', () => {
     if (v === 'run') renderRun();
     if (v === 'scm') renderScm();
     if (v === 'extensions') Extensions.mount($('#extView'));
+    IDE.emit('view');
   }
   function showAgent(force) {
     const a = $('#agentArea');
@@ -1545,8 +1572,8 @@ btn.addEventListener('click', () => {
       const v = inp.value;
       if (v.startsWith('>')) {
         const q = v.slice(1).trim();
-        items = Object.entries(CMDS).filter(([, c]) => c.label && !c.hidden).map(([id, c]) => ({ id, label: c.label, key: c.key, s: fuzzy(q, c.label) })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 60)
-          .map(x => ({ html: `<span>${esc(x.label)}</span>${x.key ? `<kbd class="k">${esc(x.key)}</kbd>` : ''}`, run: () => cmd(x.id) }));
+        items = Object.entries(CMDS).filter(([, c]) => c.label && !c.hidden).map(([id, c]) => ({ id, label: c.label, key: c.key, s: fuzzy(q, c.label) })).concat(ExtRuntime.commands().map(c => ({ ...c, s: fuzzy(q, c.label) }))).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 60)
+          .map(x => ({ html: `<span>${esc(x.label)}</span>${x.key ? `<kbd class="k">${esc(x.key)}</kbd>` : ''}`, run: x.run || (() => cmd(x.id)) }));
       } else if (v.startsWith(':')) {
         const n = parseInt(v.slice(1)); items = [{ html: n ? `Go to line ${n}` : 'Type a line number', run: () => n && ed && (ed.revealLineInCenter(n), ed.setPosition({ lineNumber: n, column: 1 }), ed.focus()) }];
       } else if (v.startsWith('@')) {
@@ -1895,6 +1922,8 @@ btn.addEventListener('click', () => {
   window.__barnSaved = (name, ok) => toast(ok ? 'Saved ' + name : 'Could not save ' + name, ok ? 'ok' : 'err');
   /* Android back button: close whatever is on top, return true when handled */
   window.__barnBack = () => {
+    if (Splash.open) return false;
+    if ($('.xq-dim')) { $('.xq-dim').dispatchEvent(new PointerEvent('pointerdown')); return true; }
     if (!$('#overlay').hidden) { closeOverlay(); return true; }
     if (innerWidth <= 900 && !$('#sidebar').classList.contains('closed')) { toggleSidebar(false); return true; }
     if (innerWidth <= 900 && !$('#agentArea').classList.contains('closed')) { showAgent(false); return true; }
@@ -1907,6 +1936,9 @@ btn.addEventListener('click', () => {
   Object.assign(IDE, {
     files: F, project: null, paths, isDir, listDir, openFile, createFile, setText, mkdir, deletePath, renamePath,
     openPreview, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
+    monaco: () => mon, editor: () => ed, showPanel, fileIcon, addExtTab, titleExtTab, dropTab, saveAll: () => saveAll(), save: p => saveRec(F.get(p), true),
+    showView: v => { toggleSidebar(true); showView(v); }, refreshIcons: () => { renderTree(); renderTabs(); },
+    fetchFile: async p => { const r = F.get(p); if (r?.stub && P.gh) { const n = { ...(await GH.fetchStub(P.gh, r)), pid: P.id }; F.set(p, n); await Store.put('files', n); } },
     consoleLog: () => consoleLines, menu, dialog, showAgent, openSettings, toast, cmd, langOf, registerTheme, unregisterThemes, applyTheme: () => applySettings(['workbench.colorTheme']),
     getText: p => { const r = F.get(p); return r ? (r.model && !r.model.isDisposed() ? r.model.getValue() : r.text || '') : ''; }
   });

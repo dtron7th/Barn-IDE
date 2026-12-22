@@ -84,6 +84,7 @@ const Settings = (() => {
 
     /* ---------- Workbench ---------- */
     ['workbench.colorTheme', 'Workbench', 'Appearance', 'enum', 'Barn Dark', 'Specifies the color theme used in the workbench and editor.', { enum: ['Barn Dark', 'Barn Light', 'Barn Midnight', 'High Contrast Dark', 'High Contrast Light'] }],
+    ['workbench.iconTheme', 'Workbench', 'Appearance', 'enum', '', 'File icons used in the Explorer and tabs. Install an icon theme from Extensions to get more.', { enum: [''], enumDesc: ['Barn IDE icons'] }],
     ['window.uiScale', 'Workbench', 'Appearance', 'number', 100, 'Scales the whole Barn IDE interface in percent: menus, side bar, tabs, panels, the agent and dialogs. 100 is normal size; try 80 to fit more on screen or 125 for bigger buttons. Editor: Font Size still sets the code text on top of this.', { min: 50, max: 200 }],
     ['workbench.sideBar.location', 'Workbench', 'Appearance', 'enum', 'left', 'Controls the location of the primary side bar and activity bar. The agent panel moves to the other side.', { enum: ['left', 'right'] }],
     ['workbench.activityBar.location', 'Workbench', 'Appearance', 'enum', 'default', 'Controls the visibility of the activity bar.', { enum: ['default', 'hidden'] }],
@@ -164,7 +165,7 @@ const Settings = (() => {
   const BY = Object.fromEntries(S.map(s => [s.id, s]));
   const COMMON = ['window.uiScale', 'editor.fontSize', 'files.autoSave', 'workbench.colorTheme', 'editor.tabSize', 'editor.wordWrap', 'editor.minimap.enabled', 'editor.lineNumbers',
     'editor.renderWhitespace', 'editor.cursorStyle', 'editor.fontFamily', 'files.exclude', 'barn.touchLayout', 'livePreview.autoRefresh'];
-  const CATS = ['Text Editor', 'Workbench', 'Files', 'Explorer', 'Search', 'Terminal', 'Live Preview', 'Git', 'Barn Agent', 'Graph', 'Accounts', 'Update', 'Touch & Tablet'];
+  const CATS = ['Text Editor', 'Workbench', 'Files', 'Explorer', 'Search', 'Terminal', 'Live Preview', 'Git', 'Barn Agent', 'Graph', 'Accounts', 'Update', 'Touch & Tablet', 'Extensions'];
 
   let user = {};
   const listeners = [];
@@ -216,6 +217,11 @@ const Settings = (() => {
     return c;
   }
   function reset(id) { const s = BY[id]; if (!s) return; if (s.type === 'secret') ls.set(s.legacy, null); else delete user[id]; save(); emit([id]); }
+  /* settings that come from extensions */
+  function addExtension(list) { for (const s of list) if (!BY[s.id]) { S.push(s); BY[s.id] = s; if (s.id in user) { const c = coerce(s, user[s.id]); if (c.err) delete user[s.id]; } } }
+  function removeExtension(ext) { for (let i = S.length; i--;) if (S[i].ext === ext) { delete BY[S[i].id]; S.splice(i, 1); } }
+  function setRaw(id, v) { if (BY[id]) return set(id, v); user[id] = v; save(); emit([id]); }
+  function unset(id) { if (BY[id]?.type === 'secret') return; delete user[id]; save(); emit([id]); }
   const modified = id => { const s = BY[id]; return s?.type === 'secret' ? !!get(id) : id in user; };
   function emit(ids) { listeners.forEach(f => { try { f(ids); } catch (e) { console.error(e); } }); }
   const on = f => listeners.push(f);
@@ -315,5 +321,5 @@ const Settings = (() => {
   }
 
   load();
-  return { all: S, by: BY, cats: CATS, common: COMMON, get, set, reset, modified, on, json, parseJsonc, replace, schema, editorOptions, excluded, title, defOf, coarse };
+  return { all: S, by: BY, cats: CATS, common: COMMON, get, set, reset, setRaw, unset, addExtension, removeExtension, modified, on, json, parseJsonc, replace, schema, editorOptions, excluded, title, defOf, coarse };
 })();

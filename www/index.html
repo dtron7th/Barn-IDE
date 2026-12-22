@@ -9,12 +9,38 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>window.BARN_VENDOR = 1</script>
+<script>
+  // the start window comes first; in the Android app it floats over the home screen
+  document.documentElement.classList.add('splashing');
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) document.documentElement.classList.add('floating');
+</script>
 <link rel="icon" href="icons/barn.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/codicons/codicon.css">
 <link rel="stylesheet" href="css/barn.css">
 </head>
 <body>
+<!-- Start window (js/splash.js); its Update button belongs to js/updater.js -->
+<div class="spl">
+  <div class="spl-box" role="dialog" aria-label="Barn IDE">
+    <div class="spl-pic">
+      <img class="spl-wall" src="splash.jpg" alt="" draggable="false">
+      <div class="spl-name"><img src="icons/barn.svg" alt=""><div><h1>Barn IDE</h1><p class="spl-ver"></p></div></div>
+      <div class="spl-side">
+        <div class="spl-card" hidden><p class="upd-text"></p><div class="upd-notes" hidden><b>What's new</b><div></div></div></div>
+        <button class="btn spl-open">Open Barn IDE</button>
+      </div>
+    </div>
+    <div class="spl-bar">
+      <div class="spl-key"><input placeholder="Pro key (Coming soon)" aria-label="Pro key, coming soon" disabled><button class="btn primary" disabled>Confirm</button></div>
+      <div class="spl-upd">
+        <div class="spl-state"><span class="upd-title" role="status">Checking for updates…</span><div class="upd-bar busy"><span></span></div></div>
+        <button class="btn upd-later" hidden>Later</button>
+        <button class="btn primary upd-now" disabled>Update</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="app">
   <!-- Title bar with menus and command search -->
   <header id="titlebar">
@@ -120,6 +146,7 @@
             <div id="diffHost" hidden></div>
             <div id="mediaHost" hidden></div>
             <div id="settingsHost" hidden></div>
+            <div id="extHostArea" hidden></div>
             <div id="welcome"></div>
           </div>
         </div>
@@ -144,6 +171,7 @@
         <div class="panel-tabs">
           <button data-ptab="problems">Problems <b id="probCount" class="pill">0</b></button>
           <button data-ptab="console">Console</button>
+          <button data-ptab="output">Output</button>
           <button data-ptab="terminal" class="active">Terminal</button>
           <span class="grow"></span>
           <button data-cmd="terminal.clear" title="Clear"><i class="codicon codicon-clear-all"></i></button>
@@ -153,6 +181,7 @@
         <div class="ptab" data-ptab="problems" hidden><div id="problems" class="tree"></div></div>
         <div class="ptab" data-ptab="console" hidden><div id="consoleOut" class="term-out"></div>
           <div class="term-in"><span>›</span><input id="consoleIn" placeholder="Run JavaScript in the preview page" spellcheck="false" autocomplete="off" autocapitalize="off"></div></div>
+        <div class="ptab" data-ptab="output" hidden><select id="outSel" title="Output from"></select><pre id="outText" class="term-out"></pre></div>
         <div class="ptab" data-ptab="terminal"><div id="termOut" class="term-out"></div>
           <div class="term-in"><span id="termPrompt">$</span><input id="termIn" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Type help for commands"></div></div>
       </div>
@@ -172,6 +201,7 @@
     <button id="sbProblems" data-cmd="panel.problems" title="Problems"><i class="codicon codicon-error"></i> <span id="sbErr">0</span> <i class="codicon codicon-warning"></i> <span id="sbWarn">0</span></button>
     <span class="grow"></span>
     <span id="sbMsg"></span>
+    <span id="sbExt"></span>
     <button id="sbPos" data-cmd="go.line" title="Go to line">Ln 1, Col 1</button>
     <button id="sbIndent" data-cmd="editor.indent" title="Indentation">Spaces: 2</button>
     <button id="sbLang" data-cmd="editor.language" title="Language mode">Plain Text</button>
@@ -199,10 +229,12 @@
 <script src="js/graph-parse.js"></script>
 <script src="js/graph-lib.js"></script>
 <script src="js/graph.js"></script>
+<script src="js/ext-runtime.js"></script>
 <script src="js/extensions.js"></script>
 <script src="js/agent.js"></script>
 <script src="js/android.js"></script>
 <script src="js/updater.js"></script>
+<script src="js/splash.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

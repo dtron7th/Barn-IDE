@@ -70,7 +70,14 @@ const Store = (() => {
   addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => document.hidden && flush());
 
-  return { open, all, get, put, putMany, del, delProject, queue, flush };
+  /* installed extensions: one record in its own database */
+  async function extList(v) {
+    const d = await new Promise((res, rej) => { const r = indexedDB.open('barn-ext-list', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const t = d.transaction('kv', v ? 'readwrite' : 'readonly'), s = t.objectStore('kv');
+    try { if (!v) return await req(s.get('installed')); s.put(v, 'installed'); await done(t); } finally { d.close(); }
+  }
+
+  return { extList, open, all, get, put, putMany, del, delProject, queue, flush };
 })();
 
 /* Small helpers shared by every module */
