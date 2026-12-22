@@ -151,6 +151,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        // Esc key: give it to the page (close a menu, cancel a command...) and stop there. Android otherwise
+        // turns an Esc the page didn't use into Back, and Back hides the app.
+        if (k == KeyEvent.KEYCODE_ESCAPE) {
+            try { super.dispatchKeyEvent(e); } catch (Throwable ignored) { }
+            return true;
+        }
+        // a Back that Android made up from another key (Esc on some keyboards) is not a real Back press
+        if (k == KeyEvent.KEYCODE_BACK && (e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0) return true;
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_APP_SWITCH) {
             boolean fromMouse = (e.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE;
             boolean byWheel = middleDown || SystemClock.uptimeMillis() - middleAt < 600;
