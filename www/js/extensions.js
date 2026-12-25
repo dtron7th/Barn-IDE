@@ -63,13 +63,13 @@ const Extensions = (() => {
     const code = !!(pkg && (pkg.main || pkg.browser)), id = info ? `${info.namespace}.${info.name}` : '', native = ExtRuntime.isNative(id);
     const plats = Object.keys(info?.downloads || {}), desktop = code && !native && plats.length > 0 && !plats.includes('universal') && !plats.includes('web');
     const pack = pkg?.extensionPack || [], notes = [];
-    if (native) notes.push('It normally starts a web server, which a tablet app can\u2019t do, so its buttons open Barn IDE\u2019s own Live Preview instead.');
+    if (native) notes.push(LiveServer.available ? 'Go Live opens your page in Chrome with Barn IDE\u2019s own web server, and reloads it when you save.' : 'It normally starts a web server, which a web page can\u2019t do, so its buttons open Barn IDE\u2019s own Live Preview instead.');
     else if (code) notes.push('Its code runs in a protected space: it can read and change the open project and use the internet, but it can\u2019t see your saved keys.');
     if (desktop) notes.push('It includes programs made for Windows, Mac or Linux. Those can\u2019t run on a tablet, so parts of it won\u2019t work.');
     if (c.debuggers?.length) notes.push('Its debugger can\u2019t run here.');
     if (c.customEditors?.length || c.notebooks?.length) notes.push('Its special editors aren\u2019t supported yet.');
     if (code && !native && [pkg.browser || pkg.main].some(m => /\.mjs$/.test(m) || (pkg.type === 'module' && !/\.cjs$/.test(m)))) notes.push('It is written as an ES module, which may not start here yet.');
-    return { uses, code, native, pack, notes, level: notes.length > (code ? 1 : 0) ? 'partial' : 'full' };
+    return { uses, code, native, pack, notes, level: notes.length > (code || native ? 1 : 0) ? 'partial' : 'full' };
   }
   const levelText = { full: 'Can be installed in Barn IDE', partial: 'Can be installed, with some limits' };
 

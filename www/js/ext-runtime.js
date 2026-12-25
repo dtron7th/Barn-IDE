@@ -309,13 +309,18 @@ const ExtRuntime = (() => {
     clearTimeout(chordT); if (hit) { chord = null; e.preventDefault(); e.stopPropagation(); runCommand(hit.command, ...(hit.args !== undefined ? [hit.args] : [])).catch(err); } else if (pre && !(s === 'ctrl+k' && !chord && !inEd)) { chord = full; chordT = setTimeout(() => chord = null, 1500); if (s !== 'ctrl+k') { e.preventDefault(); e.stopPropagation(); } } else chord = null;
   }
 
-  /* ---------- preview extensions: a page can't be a web server, so these drive Barn IDE's own Live Preview ---------- */
+  /* ---------- preview extensions: they need a web server, so they drive Barn IDE's own (live-server.js), or Live Preview ---------- */
   const natives = new Map(), NATIVE = /^(ritwickdey\.liveserver|ritwickdey\.vscode-live-server-plus-plus|ms-vscode\.live-server|yandeu\.five-server|glenn2223\.live-server|negokaz\.live-server-preview)$/i;
   const isNative = id => NATIVE.test(id);
+  const goLive = p => LiveServer.enabled() ? LiveServer.start(p) : IDE.openPreview(p);
+  const goOff = () => { if (LiveServer.port) LiveServer.stop(); IDE.cmd('preview.close'); };
   function addNative(x) {
-    for (const c of x.manifest.contributes?.commands || []) { const off = /offline|stop|close|\bend\b|quit/i.test(c.command), on = !off && /live|open|start|preview|server/i.test(c.command) && !/setting|workspace|log|debug|deny|share/i.test(c.command); if (off) natives.set(c.command, () => IDE.cmd('preview.close')); else if (on) natives.set(c.command, u => IDE.openPreview(pathOf(u) || undefined)); else natives.set(c.command, () => IDE.toast('Barn IDE\'s Live Preview doesn\'t need this command')); }
-    const b = document.createElement('button'); b.dataset.extview = x.id; b.title = x.displayName + ': open this page in Live Preview'; b.innerHTML = '<i class="codicon codicon-broadcast"></i> <span>Go Live</span>'; b.addEventListener('click', () => { if ($('#previewPane').hidden) IDE.openPreview(); else IDE.cmd('preview.close'); });
-    const sync = () => { $('span', b).textContent = $('#previewPane').hidden ? 'Go Live' : 'Stop Live'; }; const mo = new MutationObserver(sync); mo.observe($('#previewPane'), { attributes: true, attributeFilter: ['hidden'] }); sync(); x._un = [() => mo.disconnect()]; $('#sbPos').before(b);
+    for (const c of x.manifest.contributes?.commands || []) { const off = /offline|stop|close|\bend\b|quit/i.test(c.command), on = !off && /live|open|start|preview|server/i.test(c.command) && !/setting|workspace|log|debug|deny|share/i.test(c.command); if (off) natives.set(c.command, goOff); else if (on) natives.set(c.command, u => goLive(pathOf(u) || undefined)); else natives.set(c.command, () => IDE.toast('Barn IDE\'s Live Preview doesn\'t need this command')); }
+    const b = document.createElement('button'); b.dataset.extview = x.id; b.innerHTML = '<i class="codicon codicon-broadcast"></i> <span>Go Live</span>';
+    const live = () => LiveServer.port || (!LiveServer.enabled() && !$('#previewPane').hidden);
+    b.addEventListener('click', () => { if (live()) goOff(); else goLive(); });
+    const sync = () => { $('span', b).textContent = LiveServer.port ? 'Stop Live :' + LiveServer.port : live() ? 'Stop Live' : 'Go Live'; b.title = `${x.displayName}: ${live() ? 'stop' : LiveServer.enabled() ? 'open this page in Chrome' : 'open this page in Live Preview'}`; };
+    const mo = new MutationObserver(sync); mo.observe($('#previewPane'), { attributes: true, attributeFilter: ['hidden'] }); sync(); x._un = [() => mo.disconnect(), LiveServer.onChange(sync)]; $('#sbPos').before(b);
   }
 
   /* ---------- what a running extension can ask for ---------- */
@@ -434,6 +439,7 @@ const ExtRuntime = (() => {
   async function restart() { const run = [...hosts.keys()]; run.forEach(stop); viewDefs.forEach(d => { d.loaded = false; d.tree = d.wv = false; d.body.innerHTML = ''; }); for (const x of exts.values()) { x.error = null; startUp(x); } viewDefs.forEach(showDef); }
 
   function init(list) {
+    LiveServer.init();
     mon = IDE.monaco(); ed = IDE.editor(); if (mon) KNOWN = new Set(mon.languages.getLanguages().map(l => l.id));
     const sel = $('#outSel'); sel?.addEventListener('change', () => { curOut = sel.value; drawOut(); }); addEventListener('keydown', onKey, true);
     if (mon) {

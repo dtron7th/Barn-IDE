@@ -37,6 +37,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ApkUpdatePlugin.class);
         // the start window over the home screen (see StartWindowPlugin)
         registerPlugin(StartWindowPlugin.class);
+        // Go Live in Chrome (see LiveServerPlugin)
+        registerPlugin(LiveServerPlugin.class);
         super.onCreate(savedInstanceState);
         // Capacitor switched to its own theme above, and repaints the window with that theme's background a moment later
         setTheme(R.style.AppTheme_StartWindow);

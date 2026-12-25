@@ -1206,6 +1206,7 @@ btn.addEventListener('click', () => {
   function reloadPreviewSoon() { clearTimeout(pvTimer); pvTimer = setTimeout(reloadPreview, Math.max(0, +G('livePreview.refreshDelay') || 0) + 100); }
   function closePreview() { $('#previewPane').hidden = true; $('#previewResizer').hidden = true; $('#pvFrame').src = 'about:blank'; }
   function popoutPreview() {
+    if (LiveServer.available) return LiveServer.start(previewPath || undefined);
     if (ANDROID) return toast('Pop-out windows aren\'t available in the app — use the Phone/Tablet/Desktop size menu instead');
     if (!previewPath) return openPreview();
     if (!Preview.swReady) return toast('Pop-out needs the app installed or opened from your website', 'err');
@@ -1935,7 +1936,7 @@ btn.addEventListener('click', () => {
   /* ================= expose for other modules ================= */
   Object.assign(IDE, {
     files: F, project: null, paths, isDir, listDir, openFile, createFile, setText, mkdir, deletePath, renamePath,
-    openPreview, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
+    openPreview, pickHtml, runJs, cloneDialog, exportZip, changes, gitPull, gitLog, gitCommit, activePath, selectionText,
     monaco: () => mon, editor: () => ed, showPanel, fileIcon, addExtTab, titleExtTab, dropTab, saveAll: () => saveAll(), save: p => saveRec(F.get(p), true),
     showView: v => { toggleSidebar(true); showView(v); }, refreshIcons: () => { renderTree(); renderTabs(); },
     fetchFile: async p => { const r = F.get(p); if (r?.stub && P.gh) { const n = { ...(await GH.fetchStub(P.gh, r)), pid: P.id }; F.set(p, n); await Store.put('files', n); } },

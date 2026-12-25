@@ -28,7 +28,7 @@ To publish an update: change files in `www/`, then commit and push with GitHub D
 Any extension on Open VSX can be installed. Each one's code runs in its own worker inside a sandboxed frame, so it can use
 the open project and the internet but not Barn IDE's page or saved keys (`www/js/ext-runtime.js` is the other end).
 - Node.js features are imitated in `ext-src/node.js`. JavaScript helper programs (language servers) work; other programs, native modules, debuggers and network ports don't exist on a tablet.
-- Live Server and similar extensions open Barn IDE's own Live Preview (see `NATIVE` in `ext-runtime.js`).
+- Live Server and similar extensions use Barn IDE's own web server (`LiveServer.java`, `www/js/live-server.js`): Go Live opens the page in Chrome at `http://127.0.0.1:5500` and reloads it after a save. Only this device can reach it. The web version opens Live Preview instead. Setting: `livePreview.goLive`.
 - Problems: Extensions > the gear next to one > Show Output.
 
 ## Barn Agent credits

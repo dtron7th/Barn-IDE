@@ -124,6 +124,7 @@ const Settings = (() => {
     ['terminal.integrated.lineHeight', 'Terminal', '', 'number', 1.5, 'Controls the line height of the terminal, as a multiple of the font size.', { min: 1, max: 3 }],
 
     /* ---------- Live Preview ---------- */
+    ['livePreview.goLive', 'Live Preview', '', 'enum', 'beside', 'Where Go Live opens your page (Android app).', { enum: ['beside', 'chrome', 'barn'], enumDesc: ['Chrome, next to Barn IDE in split screen', 'Chrome, full screen', 'Barn IDE\'s own Live Preview'] }],
     ['livePreview.autoRefresh', 'Live Preview', '', 'boolean', true, 'Reload the preview automatically when a file is saved (including auto save).', {}],
     ['livePreview.refreshDelay', 'Live Preview', '', 'number', 700, 'Delay in milliseconds before the preview reloads after a save.', { min: 0, max: 10000 }],
     ['livePreview.defaultDevice', 'Live Preview', '', 'enum', 'fit', 'Screen width the preview opens with.', { enum: ['fit', 'phone', 'tablet', 'desktop'] }],
