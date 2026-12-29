@@ -465,7 +465,7 @@ btn.addEventListener('click', () => {
       }
     };
     walk('', 0);
-    tree.innerHTML = rows.join('') || `<div class="pad"><p class="muted">This project is empty.</p><button class="btn primary" data-cmd="file.newFile">New file</button><button class="btn" data-cmd="project.importFolder">Import folder</button><button class="btn" data-cmd="git.clone">Clone GitHub repo</button></div>`;
+    tree.innerHTML = rows.join('') || `<div class="pad"><p class="muted">This project is empty.</p><button class="btn primary" data-cmd="file.newFile">New file</button><button class="btn" data-cmd="project.importFolder">Import folder</button><button class="btn" data-cmd="git.clone">Import GitHub repo</button></div>`;
     $('#projectGh').hidden = !P.gh;
   }
   const renderTreeStatus = renderTree;
@@ -860,7 +860,7 @@ btn.addEventListener('click', () => {
         <a data-cmd="project.new"><i class="codicon codicon-new-folder"></i>New Project…</a>
         <a data-cmd="project.importFolder"><i class="codicon codicon-folder-opened"></i>Import Folder…</a>
         <a data-cmd="project.importZip"><i class="codicon codicon-file-zip"></i>Import ZIP…</a>
-        <a data-cmd="git.clone"><i class="codicon codicon-repo-clone"></i>Clone GitHub Repository…</a>
+        <a data-cmd="git.clone"><i class="codicon codicon-repo-clone"></i>Import GitHub Repository…</a>
         <h2 style="margin-top:22px">Recent</h2>
         <div class="recent">${recent.map(p => `<a data-open-project="${esc(p.id)}"><i class="codicon codicon-${p.gh ? 'github' : 'folder'}"></i>${esc(p.name)}<span>${p.gh ? esc(p.gh.owner + '/' + p.gh.repo) : 'on this device'}</span></a>`).join('')}</div>
       </div>
@@ -1040,21 +1040,21 @@ btn.addEventListener('click', () => {
 
   async function cloneDialog(prefill = '') {
     const r = await dialog({
-      title: 'Clone GitHub repository', text: 'Downloads the repo into a new project on this tablet.',
+      title: 'Import GitHub repository', text: 'Downloads the repo into a new project on this tablet. Public repos need no GitHub token; private repos and pushing do (Settings > Accounts).',
       fields: [{ id: 'repo', label: 'Repository', value: prefill || '', placeholder: 'owner/repo or https://github.com/owner/repo' },
         { id: 'branch', label: 'Branch (blank for the default)', placeholder: 'main' },
         { id: 'bin', type: 'check', label: 'Download images and other binary files', value: G('git.cloneBinaries') }],
-      buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Clone', value: 'ok', primary: true }]
+      buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Import', value: 'ok', primary: true }]
     });
     if (!r || r.btn !== 'ok' || !r.v.repo.trim()) return;
-    const pd = progressDialog('Cloning ' + r.v.repo.trim());
+    const pd = progressDialog('Importing ' + r.v.repo.trim());
     try {
       const res = await GH.clone(r.v.repo, r.v.branch.trim(), { binaries: r.v.bin, maxBytes: (+G('git.maxFileSize') || 1.5) * 1048576, onProgress: (n, t, p) => pd.set(n, t, `${n} / ${t}  ${p}`) });
       pd.set(1, 1, 'Saving…');
       const proj = await createProject(res.name, res.files, res.gh);
       pd.close();
       await openProject(proj.id);
-      toast(`Cloned ${res.gh.owner}/${res.gh.repo} — ${res.files.length} files${res.skipped ? `, ${res.skipped} large files left on GitHub until opened` : ''}`, 'ok', 6000);
+      toast(`Imported ${res.gh.owner}/${res.gh.repo} — ${res.files.length} files${res.skipped ? `, ${res.skipped} large files left on GitHub until opened` : ''}`, 'ok', 6000);
       if (res.truncated) toast('This repo is very large; GitHub returned only part of the file list.', 'err', 7000);
     } catch (e) { pd.close(); toast(e.message, 'err', 7000); }
   }
@@ -1387,7 +1387,7 @@ btn.addEventListener('click', () => {
       ...list.slice(0, 12).map(p => ({ label: (p.gh ? '⎇ ' : '') + p.name, check: p.id === P?.id, run: () => openProject(p.id) })),
       '-',
       { label: 'New Project…', run: () => cmd('project.new') },
-      { label: 'Clone GitHub Repository…', run: cloneDialog },
+      { label: 'Import GitHub Repository…', run: () => cloneDialog() },
       { label: 'Import Folder…', run: importFolder },
       { label: 'Import ZIP…', run: importZip },
       '-',
@@ -1710,6 +1710,7 @@ btn.addEventListener('click', () => {
       { label: 'Live preview', run: () => openPreview() }, { label: 'Commit & Push', run: () => gitCommit() }, { label: 'Pull', run: gitPull },
       { label: 'git status', run: () => { showPanel('terminal'); Terminal.exec('git status'); } }, { label: 'Export project ZIP', run: exportZip }]) },
     'git.clone': { label: 'Git: Clone…', run: () => cloneDialog() },
+    'git.import': { label: 'File: Import GitHub Repository…', run: () => cloneDialog() },
     'git.link': { label: 'Git: Link Project to GitHub Repository…', run: linkRepo },
     'git.commit': { label: 'Git: Commit & Push', run: () => gitCommit() },
     'git.pull': { label: 'Git: Pull', run: gitPull },
@@ -1736,7 +1737,7 @@ btn.addEventListener('click', () => {
   }
 
   const MENUS = {
-    File: ['file.newFile', 'file.newFolder', 'project.new', '-', 'project.menu', 'project.importFolder', 'file.import', 'project.importZip', 'git.clone', '-', 'file.save', 'file.saveAll', ['file.autoSave', () => opt.autoSave], '-', 'file.download', 'project.export', '-', 'file.revert', 'file.close', 'file.closeAll', '-', 'settings', 'settings.json', 'view.colorTheme'],
+    File: ['file.newFile', 'file.newFolder', 'project.new', '-', 'project.menu', 'project.importFolder', 'file.import', 'project.importZip', 'git.import', '-', 'file.save', 'file.saveAll', ['file.autoSave', () => opt.autoSave], '-', 'file.download', 'project.export', '-', 'file.revert', 'file.close', 'file.closeAll', '-', 'settings', 'settings.json', 'view.colorTheme'],
     Edit: ['edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', '-', 'edit.find', 'edit.replace', '-', 'edit.findInFiles', '-', 'edit.comment', 'edit.format'],
     Selection: ['sel.all', 'sel.expand', 'sel.shrink', '-', 'sel.copyUp', 'sel.copyDown', 'sel.moveUp', 'sel.moveDown', '-', 'sel.cursorAbove', 'sel.cursorBelow', 'sel.nextOcc', 'sel.allOcc'],
     View: ['view.palette', 'view.quickOpen', 'settings', 'view.colorTheme', '-', 'view.explorer', 'view.search', 'view.scm', 'view.run', 'view.sessions', 'view.extensions', '-', 'view.sidebar', 'agent.toggle', 'panel.toggle', 'panel.problems', 'panel.console', '-', ['view.minimap', () => G('editor.minimap.enabled')], ['view.wrap', () => G('editor.wordWrap') !== 'off'], ['view.keys', () => opt.keys], ['view.statusBar', () => G('workbench.statusBar.visible')], ['view.breadcrumbs', () => G('breadcrumbs.enabled')], ['view.stickyScroll', () => G('editor.stickyScroll.enabled')], 'view.sideBarLocation', 'view.theme', 'view.graph', '-', 'view.zoomIn', 'view.zoomOut', 'view.uiScaleUp', 'view.uiScaleDown', 'view.uiScaleReset', 'view.fullscreen'],

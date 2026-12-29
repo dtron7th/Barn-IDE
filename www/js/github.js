@@ -43,6 +43,20 @@ const GH = (() => {
     return b.content || '';
   }
 
+  /* A file of a public repo, from GitHub's file server. It needs no token and doesn't use up the API's
+     60 requests an hour, so a whole repo can be imported. If it can't answer, the API is asked instead. */
+  async function rawFile(owner, repo, commit, f) {
+    for (let k = 0; k < 3; k++) {
+      try {
+        const r = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${commit}/${enc(f.path)}`);
+        if (r.ok) return bytesToB64(new Uint8Array(await r.arrayBuffer()));
+        if (r.status !== 429 && r.status < 500) break;
+      } catch {}
+      await new Promise(d => setTimeout(d, 800 * (k + 1)));
+    }
+    return blob(owner, repo, f.sha);
+  }
+
   /* Turn base64 from GitHub into a file record (text when it decodes cleanly) */
   function toRecord(path, b64, sha, size, forceBinary) {
     if (!forceBinary) {
@@ -54,7 +68,7 @@ const GH = (() => {
     return { path, b64: b64.replace(/\s/g, ''), binary: true, sha, size, origSha: sha };
   }
 
-  /* Clone: list the tree, then download each file's blob */
+  /* Clone: list the tree, then download each file */
   async function clone(input, branch, { binaries = true, maxBytes = 1.5e6, onProgress = () => {} } = {}) {
     const { owner, repo } = parse(input);
     const info = await api(`/repos/${owner}/${repo}`);
@@ -70,7 +84,7 @@ const GH = (() => {
     });
     let n = 0;
     await pool(todo, 6, async b => {
-      const b64 = await blob(owner, repo, b.sha);
+      const b64 = info.private ? await blob(owner, repo, b.sha) : await rawFile(owner, repo, h.commit, b);
       files.push(toRecord(b.path, b64, b.sha, b.size, BINARY_EXT.has(extOf(b.path))));
       onProgress(++n, todo.length, b.path);
     });
