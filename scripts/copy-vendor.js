@@ -13,6 +13,8 @@ copy(nm('monaco-editor/min'), out('monaco/min'), f => f.endsWith('.map'));
 copy(nm('monaco-editor/LICENSE'), out('monaco/LICENSE'));
 for (const f of ['codicon.css', 'codicon.ttf']) copy(nm('@vscode/codicons/dist/' + f), out('codicons/' + f));
 copy(nm('jszip/dist/jszip.min.js'), out('jszip/jszip.min.js'));
+// Capacitor's page side: it gives the page Capacitor.registerPlugin, which every Android feature uses
+copy(nm('@capacitor/core/dist/capacitor.js'), out('capacitor/capacitor.js'));
 copy(nm('vscode-oniguruma/release/onig.wasm'), out('ext/onig.wasm'));
 // Node's own module names → their browser versions
 const alias = { events: 'events/', buffer: 'buffer/', util: 'util/', stream: 'stream-browserify', url: 'url/', assert: 'assert/', string_decoder: 'string_decoder/', path: 'path-browserify', crypto: 'crypto-browserify', zlib: 'browserify-zlib', querystring: 'querystring-es3' };
