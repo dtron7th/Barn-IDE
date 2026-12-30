@@ -60,6 +60,7 @@ class LiveServer {
     }
 
     boolean running() { return server != null; }
+    int port() { ServerSocket s = server; return s == null ? 0 : s.getLocalPort(); }
     void clear() { files.clear(); }
     void put(String path, byte[] data) { files.put(path, data); }
     void remove(String path) { files.remove(path); }

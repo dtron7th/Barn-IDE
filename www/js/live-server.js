@@ -1,6 +1,6 @@
 /* Barn IDE — Go Live in Chrome. The Android app runs a small web server (LiveServer.java) that only this
    device can reach. This file gives it the project's files, keeps them up to date and reloads the page
-   in Chrome after a save. The web version of Barn IDE has no server and uses Live Preview instead. */
+   in Chrome after a save. It stays on while other apps are open (LiveService.java). The web version of Barn IDE has no server and uses Live Preview instead. */
 const LiveServer = (() => {
   const Cap = window.Capacitor;
   const Native = Cap?.isNativePlatform?.() && Cap.isPluginAvailable?.('LiveServer') ? Cap.registerPlugin('LiveServer') : null;
@@ -26,7 +26,7 @@ const LiveServer = (() => {
     try {
       await IDE.saveAll();
       if (!port) {
-        const r = await Native.start({ port: +Settings.get('liveServer.settings.port') || 5500 });
+        const r = await Native.start({ port: +Settings.get('liveServer.settings.port') || 5500, ask: true });
         await sendAll(); port = r.port; tell();
       }
       await Native.open({ path: page.split('/').map(encodeURIComponent).join('/'), beside: Settings.get('livePreview.goLive') === 'beside' });
@@ -37,6 +37,14 @@ const LiveServer = (() => {
   const reload = () => { if (!Settings.get('livePreview.autoRefresh')) return; clearTimeout(timer); timer = setTimeout(() => port && Native.reload().catch(() => {}), 120); };
 
   function init() {
+    /* turned off with the Stop button in the notification */
+    Native?.addListener('stopped', () => { if (!port) return; port = 0; clearTimeout(timer); tell(); IDE.toast('Live server stopped'); });
+    /* Android closed the app's window but the server stayed on: use it again */
+    Native?.status().then(async r => {
+      if (!r.port || port) return;
+      port = r.port; tell();
+      await Native.start({ port }); await sendAll(); reload();
+    }).catch(() => {});
     IDE.on('file', (op, p) => {
       if (!port) return;
       const r = IDE.files.get(p);
